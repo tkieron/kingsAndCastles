@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="84" viewBox="0 0 72 84">
+  <!-- A red wax seal with a crown and two ribbon tails. Own drawing. -->
+  <defs>
+    <radialGradient id="w" cx="38%" cy="32%" r="75%">
+      <stop offset="0" stop-color="#f0584a"/><stop offset=".55" stop-color="#c2211c"/><stop offset="1" stop-color="#7d0f10"/>
+    </radialGradient>
+  </defs>
+  <path d="M22 44 L14 80 L24 73 L31 82 L36 50 Z" fill="#b01c1c"/>
+  <path d="M50 44 L58 80 L48 73 L41 82 L36 50 Z" fill="#8f1416"/>
+  <path d="M36 4 C44 2 49 7 55 8 C63 10 66 18 67 24 C69 31 70 38 66 44 C63 51 58 57 51 59 C45 62 38 64 31 62 C23 61 16 58 11 52 C5 47 3 39 4 32 C4 24 6 16 12 12 C18 7 28 6 36 4 Z" fill="url(#w)" stroke="#6a0c0e" stroke-width="1.5"/>
+  <circle cx="36" cy="33" r="19" fill="none" stroke="#7d0f10" stroke-width="2.4" opacity=".65"/>
+  <circle cx="36" cy="33" r="19" fill="none" stroke="#ff8a78" stroke-width=".8" opacity=".6" transform="translate(-.8 -.8)"/>
+  <path d="M25 41 L23 26 L30 32 L36 22 L42 32 L49 26 L47 41 Z" fill="#8f1416" stroke="#6a0c0e" stroke-width="1.2" stroke-linejoin="round"/>
+  <path d="M25.5 40.5 L24 27.5 L30.2 33 L36 23.5" fill="none" stroke="#ff9a88" stroke-width="1" opacity=".7" stroke-linecap="round"/>
+  <rect x="25" y="41" width="22" height="3.4" rx="1" fill="#8f1416" stroke="#6a0c0e" stroke-width="1"/>
+  <path d="M15 20 Q21 11 31 9" fill="none" stroke="#ffb3a4" stroke-width="2.6" stroke-linecap="round" opacity=".7"/>
+</svg>

@@ -6,7 +6,8 @@ import { defaultKingdomName, kingdomName } from '../game/text';
 import { avatarsOf, avatarSvg, type Who } from '../game/avatars';
 import type { Controller, Rules } from '../types';
 import { COMPUTER_LEVELS, DEFAULT_COMPUTERS, DEFAULT_PLAYERS, MAX_PLAYERS, seatPlan } from '../game/newGame';
-import { castleIcon } from './GameScreen';
+import { castleIcon } from './art';
+import { grosikSvg } from './grosik';
 import { DEFAULT_TURN_SECONDS, longestGameMinutes, TURN_LENGTHS, WARMUP_TURNS } from '../game/turnClock';
 
 /** A line under the turn length and the number of turns: how long the whole game can last at most. */
@@ -111,6 +112,19 @@ export function identityFields(realmPlaceholder = ''): {
 }
 
 type View = 'choose' | 'join' | 'new';
+
+/**
+ * The picture at the top of the start screen and the waiting room: the land with a castle, the game's name
+ * and, when there is something to say, Grosik with a speech bubble. `main` makes the name the page's heading.
+ */
+export function heroBanner(main: boolean, speech?: string, ...extra: (Node | null)[]): HTMLElement {
+  const el = h('header', { class: 'hero' }, h('div', { class: 'hero-inner' },
+    h('div', { class: 'hero-title' }, castleIcon(72), h(main ? 'h1' : 'div', { class: 'hero-name' }, t('app.name'))),
+    speech ? h('div', { class: 'hero-speech' },
+      h('span', { class: 'hero-grosik' }, grosikSvg('happy', 76)), h('p', { class: 'hero-bubble' }, speech)) : null));
+  append(el, ...extra);
+  return el;
+}
 
 /**
  * The new game's seats: how many children play (buttons 1 to 7) and, for every kingdom the computer plays,
@@ -289,16 +303,17 @@ export function homeScreen(rules: Rules | null, go: (seat: Seat) => void, relang
   h('span', { class: 'choice-hint' }, hint));
   const show = (view: View) => {
     error.textContent = '';
+    // a form needs the room: the picture folds to a strip with the game's name
+    banner.classList.toggle('compact', view !== 'choose');
     if (view === 'choose') {
       body.replaceChildren();
       append(body,
-        langs,
         offline ? h('p', { class: 'small muted center' }, t('home.offline')) : null,
         saved ? h('button', { class: 'btn-ready', onclick: () => go(saved) }, t('home.continue', { code: saved.code })) : null,
         h('h2', { class: 'choose-title' }, t('home.choose')),
         h('div', { class: 'home-choices' },
-          choice('new', castleIcon(), t('home.newGame'), t(offline ? 'home.newGameSoloHint' : 'home.newGameHint')),
-          offline ? null : choice('join', h('span', { class: 'choice-faces' }, avatarSvg(0, 28), avatarSvg(10, 28), avatarSvg(3, 28)),
+          choice('new', castleIcon(84), t('home.newGame'), t(offline ? 'home.newGameSoloHint' : 'home.newGameHint')),
+          offline ? null : choice('join', h('span', { class: 'choice-faces' }, avatarSvg(0, 56), avatarSvg(10, 56), avatarSvg(3, 56)),
             t('home.join'), t('home.joinHint'))),
         error);
       return;
@@ -306,11 +321,9 @@ export function homeScreen(rules: Rules | null, go: (seat: Seat) => void, relang
     body.replaceChildren(back(), error, view === 'join' ? join : create);
     (view === 'join' ? (code.value ? who.name : code) : (soloWho?.name ?? turnSel)).focus({ preventScroll: true });
   };
+  const banner = heroBanner(true, t('home.tagline'), langs);
   // a link with ?room=123456 (from the lobby or a QR code) opens "Join a game" with the code filled in
   show(roomFromLink && !offline ? 'join' : 'choose');
 
-  return h('div', { class: 'home' },
-    h('header', { class: 'home-head' }, castleIcon(), h('h1', {}, t('app.name'))),
-    h('p', { class: 'tagline' }, t('home.tagline')),
-    body);
+  return h('div', { class: 'home' }, banner, h('div', { class: 'home-inner' }, body));
 }

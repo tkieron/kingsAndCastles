@@ -13,6 +13,7 @@ import { inkOn } from '../game/sprites';
 import { keepInside, placeCard } from '../game/sheetPlace';
 import { greeted, INTRO, markGreeted, TOUR, Tutorial, tutorialSeen } from './Tutorial';
 import { grosikSvg } from './grosik';
+import { castleIcon, icon, moodFace, type IconName } from './art';
 import { avatarSvg, avatarWho } from '../game/avatars';
 import { placeOf, race, standings } from '../game/standings';
 import { clock, eventText, happinessText, kingdomName, ledgerText, niceParams, PALACE_NEWS, palaceMark, orderText, placeName, playerLabel, season, setRealms, vassalNews } from '../game/text';
@@ -30,7 +31,9 @@ const TABS: { id: Tab; word: Key }[] = [
   { id: 'ledger', word: 'w.ledger' },
   { id: 'chronicle', word: 'w.chronicle' },
 ];
-const KIND_ICON: Record<Kind, string> = { ARMY: '⚔️', BUILD: '🏰', ECONOMY: '💰', DIPLOMACY: '🤝' };
+const KIND_ICON: Record<Kind, IconName> = { ARMY: 'army', BUILD: 'build', ECONOMY: 'economy', DIPLOMACY: 'diplomacy' };
+/** The picture of a kind of move, for a button or a heading. */
+const kindIcon = (k: Kind, size = 20): SVGSVGElement => icon(KIND_ICON[k], size);
 const TREATIES: TreatyType[] = ['PACT', 'TRADE', 'ALLIANCE'];
 const TAXES: TaxRate[] = ['LOW', 'MEDIUM', 'HIGH'];
 
@@ -826,17 +829,17 @@ export class GameScreen {
       this.header.append(
         h('div', { class: 'logo' }, castleIcon()),
         h('span', { class: 'mini', title: t('game.turnOf', { season: season(s.turn), turn: s.turn, max: s.maxTurns }) },
-          '📅 ', h('span', { class: 'season-text' }, `${season(s.turn)} `), h('b', {}, `${s.turn}/${s.maxTurns}`)),
+          icon('calendar', 20), h('span', { class: 'season-text' }, `${season(s.turn)} `), h('b', {}, `${s.turn}/${s.maxTurns}`)),
         // without a turn clock there is nothing to count down: no need to say so in the folded bar
         ...(s.turnEndsAt || s.paused ? [h('span', { class: 'mini', title: t('w.time') }, s.paused ? '' : '⏳ ', this.timeEl)] : []),
         ...(me ? [
           h('span', { class: 'mini me-mini', title: playerLabel(me) },
             h('span', { class: 'chip-avatar', style: `border-color:${me.color}` }, avatarSvg(me.avatar, 22)), h('b', {}, kingdomName(me.id))),
-          h('span', { class: 'mini', title: t('w.gold') }, '💰 ', h('b', { class: 'gold' }, String(me.gold ?? 0))),
-          h('span', { class: 'mini', title: t('w.food') }, '🍖 ', h('b', {}, String(me.food ?? 0))),
+          h('span', { class: 'mini', title: t('w.gold') }, icon('gold', 20), h('b', { class: 'gold' }, String(me.gold ?? 0))),
+          h('span', { class: 'mini', title: t('w.food') }, icon('food', 20), h('b', {}, String(me.food ?? 0))),
           h('span', { class: 'mini', title: `${t('w.mood')}: ${t(`mood.${me.mood}`)}` }, moodFace(me.mood),
             me.happiness !== undefined ? h('b', {}, ` ${signed(me.happiness)}`) : null),
-          h('span', { class: 'mini', title: t('goal.title') }, '🏆 ', h('b', {}, `${placeOf(me.prestige, all)}/${s.kingdoms.length}`)),
+          h('span', { class: 'mini', title: t('goal.title') }, icon('trophy', 20), h('b', {}, `${placeOf(me.prestige, all)}/${s.kingdoms.length}`)),
         ] : []),
         h('span', { class: 'spacer' }),
         ...(this.online ? [] : [h('div', { class: 'offline' }, t('game.offline'))]),
@@ -1141,7 +1144,7 @@ export class GameScreen {
         this.selection = { kind: 'settlement', id: st.id };
         this.render();
       },
-    }, `🏗 ${t('sel.buildBarracks', { cost: buildingCost(this.rules, 'BARRACKS') })}`) : null;
+    }, icon('hammer', 18), t('sel.buildBarracks', { cost: buildingCost(this.rules, 'BARRACKS') })) : null;
     return h('div', { class: 'recruit' }, h('div', { class: 'label dark' }, t('sel.recruit')),
       sadPeople ? h('p', { class: 'small bad' }, t('sel.peopleSadWhy')) : null, units,
       barracks ? h('p', { class: 'small' }, t('sel.barracksWhy')) : null, barracks);
@@ -1153,7 +1156,7 @@ export class GameScreen {
       h('p', { class: 'small' }, this.kind ? t('turn.otherKind', { kind: t(`move.${this.kind}`) }) : t('turn.pickFirst')),
       h('div', { class: 'row wrap' }, ...kinds.map((k) => h('button', {
         class: 'btn small', disabled: this.amReady(), onclick: () => this.chooseKind(k),
-      }, `${KIND_ICON[k]} ${t(`move.${k}`)}`))));
+      }, kindIcon(k, 18), t(`move.${k}`)))));
   }
 
   private unitView(u: UnitView): HTMLElement {
@@ -1219,7 +1222,7 @@ export class GameScreen {
       box.append(h('button', {
         class: 'btn-ready found-here', disabled: locked,
         onclick: () => this.setOrder((o) => o.order === 'foundVillage' && o.unitId === u.id, { order: 'foundVillage', unitId: u.id, name }),
-      }, `🏠 ${t('sel.foundVillage')}`),
+      }, icon('house', 20), t('sel.foundVillage')),
       h('p', { class: 'small' }, t('settler.ok', { name })));
       return box;
     }
@@ -1497,7 +1500,7 @@ export class GameScreen {
     } else {
       const idea = this.idea();
       append(body,
-        h('div', { class: 'quest-label' }, `${KIND_ICON[this.kind]} ${t(`move.${this.kind}`)}`),
+        h('div', { class: 'quest-label with-icon' }, kindIcon(this.kind, 18), t(`move.${this.kind}`)),
         h('div', { class: 'quest-now' }, idea ? `★ ${idea.text}` : t(`moveHow.${this.kind}`)),
         idea?.why ? h('div', { class: 'quest-why' }, idea.why) : null,
         h('button', { class: 'link', onclick: () => this.chooseKind(undefined) }, t('turn.change')));
@@ -1544,7 +1547,7 @@ export class GameScreen {
       title: `${t(`move.${k}`)}: ${t(`moveSub.${k}`)}`,
       onclick: () => this.chooseKind(k),
     },
-    h('span', { class: 'kind-icon', 'aria-hidden': 'true' }, KIND_ICON[k]),
+    h('span', { class: 'kind-icon', 'aria-hidden': 'true' }, kindIcon(k, small ? 24 : 40)),
     h('span', { class: 'kind-name' }, t(`move.${k}`)),
     small ? null : h('span', { class: 'kind-sub' }, t(`moveSub.${k}`)),
     k === best ? h('span', { class: 'kind-star' }, small ? '★' : t('turn.advised')) : null)));
@@ -1556,7 +1559,7 @@ export class GameScreen {
     if (!k) return h('p', { class: 'muted small' }, t('turn.pick'));
     const box = h('div', { class: 'col gap' },
       h('div', { class: 'row spread' },
-        h('span', { class: 'title' }, `${KIND_ICON[k]} ${t(`move.${k}`)}`),
+        h('span', { class: 'title with-icon' }, kindIcon(k, 26), t(`move.${k}`)),
         h('button', { class: 'btn small', disabled: this.amReady(), onclick: () => this.chooseKind(undefined) }, t('turn.change'))));
     if (k === 'ECONOMY') box.append(this.marketView());
     else if (k === 'DIPLOMACY') box.append(this.diplomacyView());
@@ -1670,17 +1673,17 @@ export class GameScreen {
     const s = this.state!;
     const open = () => this.setPanel(true);
     const ready = this.amReady();
-    const icon = (label: string, ...kids: (Node | string)[]) =>
+    const item = (label: string, ...kids: (Node | string)[]) =>
       h('button', { class: 'strip-item', title: label, 'aria-label': label, onclick: open }, ...kids);
     return h('div', { class: 'strip' },
       h('button', { class: 'btn small strip-open', title: t('panel.expand'), 'aria-label': t('panel.expand'), onclick: open }, '«'),
-      icon(kingdomName(me.id), h('span', { class: 'chip-avatar', style: `border-color:${me.color}` }, avatarSvg(me.avatar, 36))),
-      icon(t('w.gold'), h('span', {}, '💰'), h('b', { class: 'gold' }, String(me.gold ?? 0))),
-      icon(t('w.food'), h('span', {}, '🍖'), h('b', {}, String(me.food ?? 0))),
-      icon(`${t('w.mood')}: ${t(`mood.${me.mood}`)}`, moodFace(me.mood),
+      item(kingdomName(me.id), h('span', { class: 'chip-avatar', style: `border-color:${me.color}` }, avatarSvg(me.avatar, 36))),
+      item(t('w.gold'), icon('gold', 26), h('b', { class: 'gold' }, String(me.gold ?? 0))),
+      item(t('w.food'), icon('food', 26), h('b', {}, String(me.food ?? 0))),
+      item(`${t('w.mood')}: ${t(`mood.${me.mood}`)}`, moodFace(me.mood),
         ...(me.happiness !== undefined ? [h('b', {}, signed(me.happiness))] : [])),
-      icon(t('w.ledger'), h('span', {}, '📒')),
-      icon(t('w.chronicle'), h('span', {}, '📜')),
+      item(t('w.ledger'), icon('ledger', 26)),
+      item(t('w.chronicle'), icon('chronicle', 26)),
       h('span', { class: 'spacer' }),
       s.finished ? null : h('button', {
         class: `btn-ready strip-end${ready ? ' waiting' : ''}`, title: ready ? t('game.notReady') : t('game.endTurn'),
@@ -1702,7 +1705,7 @@ export class GameScreen {
     const left = Math.max(0, s.maxTurns - s.turn + 1);
     return h('details', { class: 'goal' },
       h('summary', {},
-        h('span', { class: 'goal-title' }, `🏆 ${t('goal.title')}`),
+        h('span', { class: 'goal-title with-icon' }, icon('trophy', 18), t('goal.title')),
         h('span', { class: 'goal-text' }, t('goal.text', { left }), ' ', h('b', {}, t('goal.rank', { rank, all: s.kingdoms.length }))),
         h('span', { class: 'goal-how' }, t('goal.how'))),
       h('ul', {},
@@ -1802,7 +1805,7 @@ export class GameScreen {
       : t('race.toNext', { n: view.toNext });
     return h('div', { class: 'sum-race', role: 'group', 'aria-label': t('race.title') },
       h('div', { class: 'race-head' },
-        h('span', { class: 'race-title' }, `🏆 ${t('race.title')}`),
+        h('span', { class: 'race-title with-icon' }, icon('trophy', 22), t('race.title')),
         h('span', { class: 'small muted-dark' }, t('race.left', { left }))),
       h('div', { class: 'race-me' },
         h('b', {}, t('race.place', { rank: view.me.rank, all: s.kingdoms.length })),
@@ -1964,35 +1967,3 @@ function signed(n: number): string {
 function tipText(k: Key): string | null {
   return word(k).dataset.tip ?? null;
 }
-
-export function castleIcon(): SVGSVGElement {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('width', '34');
-  svg.setAttribute('height', '34');
-  svg.setAttribute('viewBox', '0 0 11 11');
-  svg.setAttribute('shape-rendering', 'crispEdges');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.innerHTML = '<rect x="1" y="4" width="9" height="5" fill="#f2b134"/><rect x="1" y="2" width="1" height="2" fill="#f2b134"/>'
-    + '<rect x="5" y="1" width="1" height="3" fill="#f2b134"/><rect x="9" y="2" width="1" height="2" fill="#f2b134"/>'
-    + '<rect x="3" y="3" width="1" height="1" fill="#f2b134"/><rect x="7" y="3" width="1" height="1" fill="#f2b134"/>'
-    + '<rect x="1" y="9" width="9" height="1" fill="#b57d14"/><rect x="5" y="5" width="1" height="2" fill="#e0414b"/>';
-  return svg;
-}
-
-function moodFace(mood: string): SVGSVGElement {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('width', '24');
-  svg.setAttribute('height', '24');
-  svg.setAttribute('viewBox', '0 0 9 9');
-  svg.setAttribute('shape-rendering', 'crispEdges');
-  svg.setAttribute('aria-hidden', 'true');
-  const mouth = mood === 'HAPPY'
-    ? '<rect x="2.5" y="5" width="1" height="1" fill="#2b1d0e"/><rect x="5.5" y="5" width="1" height="1" fill="#2b1d0e"/><rect x="3.5" y="6" width="2" height="1" fill="#2b1d0e"/>'
-    : mood === 'SAD'
-      ? '<rect x="3.5" y="5" width="2" height="1" fill="#2b1d0e"/><rect x="2.5" y="6" width="1" height="1" fill="#2b1d0e"/><rect x="5.5" y="6" width="1" height="1" fill="#2b1d0e"/>'
-      : '<rect x="2.5" y="6" width="4" height="1" fill="#2b1d0e"/>';
-  svg.innerHTML = `<rect x="1" y="1" width="7" height="7" fill="${mood === 'SAD' ? '#9fb4d6' : '#f2c230'}"/>`
-    + '<rect x="2.5" y="3" width="1" height="1" fill="#2b1d0e"/><rect x="5.5" y="3" width="1" height="1" fill="#2b1d0e"/>' + mouth;
-  return svg;
-}
-

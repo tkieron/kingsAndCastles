@@ -4,12 +4,14 @@ import { t } from '../i18n';
 import { inkOn } from '../game/sprites';
 import { kingdomName, setRealms } from '../game/text';
 import { avatarSvg } from '../game/avatars';
-import { identityFields } from './HomeScreen';
+import { heroBanner, identityFields } from './HomeScreen';
 import type { Lobby } from '../types';
 
 /** Waiting room: shows the code, who sits where, and the host's Start button. */
 export class LobbyScreen {
-  readonly root = h('div', { class: 'lobby' });
+  /** The room's card: the picture above it is made once, only the card is redrawn. */
+  private readonly card = h('div', { class: 'lobby-card' });
+  readonly root = h('div', { class: 'lobby' }, heroBanner(false), h('div', { class: 'home-inner' }, this.card));
   private lobby?: Lobby;
   private host = false;
   private error = '';
@@ -39,8 +41,8 @@ export class LobbyScreen {
         : h('span', { class: 'muted' }, t(`ctl.${s.controller}`)))));
     const players = l.seats.filter((s) => s.player).length;
     const who = this.who;
-    this.root.replaceChildren();
-    append(this.root,
+    this.card.replaceChildren();
+    append(this.card,
       h('h1', {}, t('lobby.title', { code: l.code })),
       h('p', {}, t('lobby.tellCode')),
       h('div', { class: 'big-code', 'aria-label': l.code }, l.code),
