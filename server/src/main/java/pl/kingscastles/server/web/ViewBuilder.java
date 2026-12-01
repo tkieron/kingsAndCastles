@@ -61,7 +61,7 @@ public final class ViewBuilder {
                     mine ? k.gold : null, mine ? k.food : null, mine ? k.loanLeft : null, mine ? k.tax : null,
                     player == null ? null : player.realm(), player == null ? null : player.avatar(),
                     mine ? k.happiness : null, mine ? k.happinessLines : null,
-                    mine ? Happiness.noNewSoldiers(s, k) : null));
+                    mine ? Happiness.noNewSoldiers(s, k) : null, k.surrendered));
         }
         List<Views.SettlementView> settlements = s.settlements.stream()
                 .map(st -> new Views.SettlementView(st.id, st.name, st.pos, st.castle, st.owner, st.families,
@@ -82,7 +82,7 @@ public final class ViewBuilder {
                 treaties, proposals, myOrders, room.ready(), s.finished, List.copyOf(s.winners), s.winReason,
                 room.lastReport().map(r -> report(r, me)).orElse(null),
                 room.record.paused, room.record.paused ? room.record.pausedBy : null,
-                room.record.settings.endWhenMostDone(), room.shortened());
+                room.record.settings.endWhenMostDone(), room.shortened(), s.balance.surrender);
     }
 
     static Views.MapView map(GameState s) {

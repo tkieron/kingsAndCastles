@@ -48,7 +48,10 @@ class EngineTest {
                 new Order.RejectTreaty("owl", TreatyType.ALLIANCE),
                 new Order.BreakTreaty("owl", TreatyType.ALLIANCE));
         assertEquals(Order.class.getPermittedSubclasses().length, all.size(), "every kind of order is tested");
-        for (Order o : all) {
+        // the demand to surrender travels as a treaty offer
+        List<Order> withSurrender = new java.util.ArrayList<>(all);
+        withSurrender.add(new Order.ProposeTreaty("owl", TreatyType.SURRENDER));
+        for (Order o : withSurrender) {
             String json = Json.write(Engine.order(o));
             assertEquals(o, Engine.order((Map<?, ?>) Json.read(json)), json);
         }

@@ -235,6 +235,25 @@ export function attackSupport(rules: Rules, state: GameState, draft: Order[], at
   return Math.min(max, helpers * per);
 }
 
+/**
+ * Can `me` ask `other` to surrender (rules version 9)? Undefined when it makes no sense now (no surrender in this
+ * game, peace between you, or either of you is a vassal); 'noArmy' when
+ * no soldier of yours stands on their land yet; 'ok' when the Diplomacy move may ask. The engine checks again.
+ */
+export function surrenderAsk(state: GameState, rules: Rules, me: string, other: string): 'ok' | 'noArmy' | undefined {
+  if (!state.surrender || !rules.balance.surrender || me === other) return undefined;
+  const mine = state.kingdoms.find((k) => k.id === me);
+  const them = state.kingdoms.find((k) => k.id === other);
+  if (!mine || !them || them.overlord || mine.overlord) return undefined;
+  const peace = state.turn <= (rules.balance.peaceTurns ?? 5)
+    || state.treaties.some((tr) => (tr.type === 'PACT' || tr.type === 'ALLIANCE')
+      && ((tr.a === me && tr.b === other) || (tr.a === other && tr.b === me)) && state.turn <= tr.endsAfterTurn);
+  if (peace) return undefined;
+  const land = territory(state, rules.balance.territoryRadius ?? 2);
+  const onTheirLand = state.units.some((u) => u.owner === me && u.type !== 'SETTLER' && land[u.pos.y]?.[u.pos.x] === other);
+  return onTheirLand ? 'ok' : 'noArmy';
+}
+
 /** Why an army may not attack a field now: a translation key and its parameters. */
 export interface AttackBlock { key: 'why.openingPeace' | 'why.pact' | 'why.ally' | 'why.vassal' | 'why.castleProtected'; params: Record<string, unknown> }
 

@@ -33,6 +33,7 @@ class OrderJsonTest {
                 new Order.ProposeTreaty("owl", TreatyType.PACT),
                 new Order.AcceptTreaty("owl", TreatyType.ALLIANCE),
                 new Order.RejectTreaty("owl", TreatyType.PACT),
+                new Order.ProposeTreaty("owl", TreatyType.SURRENDER),
                 new Order.BreakTreaty("owl", TreatyType.TRADE));
         for (Order o : all) {
             String text = json.writeValueAsString(o);

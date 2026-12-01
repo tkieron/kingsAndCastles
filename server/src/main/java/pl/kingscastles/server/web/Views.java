@@ -67,7 +67,9 @@ public final class Views {
                         boolean paused,
                         String pausedBy,
                         boolean endWhenMostDone, // the turn ends when most children are done (RoomSettings.early)
-                        boolean shortened) {     // ... and half of them already cut this turn short
+                        boolean shortened,       // ... and half of them already cut this turn short
+                        // this game's rules allow demanding surrender (rules version 9 and later)
+                        boolean surrender) {
     }
 
     /**
@@ -90,7 +92,8 @@ public final class Views {
                               int palacePaid, boolean promiseBreaker,
                               Integer gold, Integer food, Integer loanLeft, TaxRate tax,
                               String realm, Integer avatar,
-                              Integer happiness, List<HappinessLine> happinessLines, Boolean noNewSoldiers) {
+                              Integer happiness, List<HappinessLine> happinessLines, Boolean noNewSoldiers,
+                              boolean surrendered) {
     }
 
     public record SettlementView(int id, String name, Pos pos, boolean castle, String owner, int families,
