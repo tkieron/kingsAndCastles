@@ -133,7 +133,7 @@ export function saveSeat(seat: Seat | null): void {
 export type ServerMessage =
   | { type: 'lobby'; lobby: Lobby; host?: boolean }
   | { type: 'state'; state: GameState; host?: boolean }
-  | { type: 'ready'; ready: string[] }
+  | { type: 'ready'; ready: string[]; turnEndsAt?: number; shortened?: boolean }
   | { type: 'problems'; problems: Problem[] }
   | { type: 'ordersOk' }
   | { type: 'error'; error: string }

@@ -45,6 +45,18 @@ class GameFlowTest {
     }
 
     @Test
+    void theHostCanTurnOnEndingTheTurnWhenMostAreDone() throws Exception {
+        String seats = "\"seats\":[\"HUMAN\",\"HUMAN\",\"HUMAN\",\"AI_PRO\",\"AI_BEGINNER\",\"AI_BEGINNER\",\"AI_BEGINNER\"]";
+        JsonNode on = post("/api/rooms", "{\"turnSeconds\":30,\"maxTurns\":30," + seats + ",\"endWhenMostDone\":true}", null, null);
+        JsonNode lobbyOn = json.readTree(http.getForObject("/api/rooms/" + on.get("code").asText(), String.class));
+        assertTrue(lobbyOn.at("/settings/endWhenMostDone").asBoolean());
+
+        JsonNode off = post("/api/rooms", "{\"turnSeconds\":30,\"maxTurns\":30," + seats + "}", null, null);
+        JsonNode lobbyOff = json.readTree(http.getForObject("/api/rooms/" + off.get("code").asText(), String.class));
+        assertFalse(lobbyOff.at("/settings/endWhenMostDone").asBoolean(), "left out: off, as before");
+    }
+
+    @Test
     void aChildPlaysATurnOverRestAndWebSocket() throws Exception {
         JsonNode created = post("/api/rooms", "{\"turnSeconds\":0,\"maxTurns\":12,\"seats\":"
                 + "[\"HUMAN\",\"AI_BEGINNER\",\"AI_BEGINNER\",\"AI_ADVANCED\",\"AI_PRO\",\"AI_BEGINNER\",\"HUMAN\"]}",

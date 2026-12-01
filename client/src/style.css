@@ -478,3 +478,8 @@ h2 { font-size: 22px; }
 .happy-total { display: flex; gap: 6px; align-items: center; border-top: 2px dashed currentColor; padding-top: 6px; font-weight: 700; }
 .happy-scale li { display: flex; gap: 6px; align-items: center; }
 .happy-scale svg { flex: none; }
+
+/* ------------------------------------------------------------ "end the turn when most are done" */
+.check-row { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check-row input { width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--gold-light); }
+.ready-box .most-done { margin: 4px 0 0; }

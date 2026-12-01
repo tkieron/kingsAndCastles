@@ -187,7 +187,12 @@ export class GameScreen {
         return;
       }
       case 'ready':
-        if (this.state) this.state.ready = m.ready;
+        if (this.state) {
+          this.state.ready = m.ready;
+          // "end when most are done" may have just moved the end of the turn closer
+          if (m.turnEndsAt) this.state.turnEndsAt = m.turnEndsAt;
+          this.state.shortened = !!m.shortened;
+        }
         this.render();
         return;
       case 'ordersOk':
@@ -1667,6 +1672,10 @@ export class GameScreen {
       onclick: () => this.conn.ready(!ready),
     }, ready ? t('game.notReady') : solo ? t('game.endTurn') : word('w.ready'),
     solo ? null : h('span', { class: 'small' }, ` (${t('game.readyCount', { n: readyCount, all: humans.length })})`)));
+    if (!solo && s.endWhenMostDone) {
+      box.append(h('p', { class: 'small muted most-done', 'aria-live': 'polite' },
+        t(s.shortened ? 'game.mostDoneShortened' : 'game.mostDoneHint')));
+    }
     // alone against the computer, "End turn" already ends it: a second button would only confuse
     if (this.host && !solo) box.append(h('button', { class: 'btn', onclick: () => this.conn.endTurn() }, t('game.hostEnd')));
     return box;

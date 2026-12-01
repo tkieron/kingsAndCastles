@@ -14,6 +14,10 @@ public class Room {
     Game game;
     final Set<String> ready = new HashSet<>();
     Long turnEndsAt;
+    /** When this turn's clock started (or started again after a freeze), for cutting a quarter off its full length. */
+    long turnStartedAt;
+    /** "End when most are done" already cut this turn short: it happens once per turn. */
+    boolean shortened;
     ScheduledFuture<?> timer;
     TurnReport lastReport;
     /** Counts the turn clocks started, so a clock left over from before a pause never ends the new turn. */
@@ -44,6 +48,11 @@ public class Room {
 
     public Long turnEndsAt() {
         return turnEndsAt;
+    }
+
+    /** "End when most are done" cut this turn's time short. */
+    public boolean shortened() {
+        return shortened;
     }
 
     public boolean paused() {

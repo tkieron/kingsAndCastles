@@ -79,6 +79,14 @@ A turn also ends as soon as every child is ready, and resolving it takes well un
 upper bound: a 60-turn game with the default 30 s lasts at most 10 × 45 s + 50 × 30 s = 32.5 minutes, with 45 s at
 most 49 minutes. The lobby shows this upper bound under the two choices.
 
+"End the turn when most players are done" is a checkbox under the two choices, on for a new game (rooms created
+without it, e.g. through the API or saved earlier, have it off). It keeps the chosen turn length and only counts
+children who play (computer kings and children the computer took over do not count). With an odd number of them, more
+than half pressing Ready ends the turn at once, clock or no clock. With an even number, half of them pressing Ready
+cuts a quarter off the turn's full length (90 s becomes 67.5 s from the start of the turn), but always leaves at least
+5 seconds; this happens once per turn and a freeze gives the turn its full time again. Everyone ready ends the turn as
+before (`RoomSettings.early`, `client/src/game/turnClock.ts`).
+
 ### Freezing a game
 
 Any child in the room or the host can freeze a running game (❄ in the top bar). The turn clock stops, the
