@@ -130,6 +130,7 @@ public final class Engine {
                 "palaceInstallments", b.palaceInstallments,
                 "economicWinGold", b.economicWinGold,
                 "palaceNews", b.palaceNews,
+                "palaceWins", b.palaceWins,
                 "militaryWinKingdoms", b.militaryWinKingdoms,
                 "idleTurnsBeforeAi", b.idleTurnsBeforeAi,
                 "prestigeGoldPer", b.prestigeGoldPer,
@@ -139,6 +140,8 @@ public final class Engine {
                 "prestigeHappy", b.prestigeHappy,
                 "prestigePerAlly", b.prestigePerAlly,
                 "prestigePalace", b.prestigePalace,
+                "prestigePerVassal", b.prestigePerVassal,
+                "prestigePerConquest", b.prestigePerConquest,
                 "prestigeBrokenPromise", b.prestigeBrokenPromise);
     }
 

@@ -28,6 +28,8 @@ public class Kingdom {
     /** Turn until which the kingdom carries the "broken promise" mark. */
     public int brokenPromiseUntil;
     public int brokenPromises;
+    /** Villages and castles taken in war, for prestige. */
+    public int conquests;
     /** Great Palace installments paid so far. */
     public int palacePaid;
     public boolean palaceDone;
