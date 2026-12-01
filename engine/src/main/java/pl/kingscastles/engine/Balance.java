@@ -1,5 +1,7 @@
 package pl.kingscastles.engine;
 
+import pl.kingscastles.engine.model.Enums.TaxRate;
+
 /**
  * Every economic number in one place, so balancing after test games means editing one file.
  * Unit and building costs live on {@link pl.kingscastles.engine.model.UnitType} and
@@ -10,17 +12,27 @@ public class Balance {
      * The rules a new game is played by. A game saved earlier is replayed from its orders, so it keeps the
      * rules it started with ({@link #forVersion}); change this number whenever a change here alters replays.
      */
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
 
     /**
      * The numbers a game of this rules version was played with. 0 = before longer games (November 2026),
-     * 1 = before happiness points (December 2026), 2 = before the 2000 gold economic win (December 2026).
+     * 1 = before happiness points (December 2026), 2 = before the harder economy (December 2026),
+     * 3 = before the 2000 gold economic win and the palace news (December 2026).
      */
     public static Balance forVersion(int version) {
         Balance b = new Balance();
-        if (version < 3) {
+        if (version < 4) {
             b.economicWinGold = 900;
             b.palaceNews = false;
+        }
+        if (version < 3) {
+            b.taxLow = 2;
+            b.taxMedium = 3;
+            b.taxHigh = 4;
+            b.castleIncome = 10;
+            b.goldMineIncome = 5;
+            b.marketIncome = 5;
+            b.interestMax = 20;
         }
         if (version < 2) {
             b.happinessPoints = false;
@@ -57,13 +69,20 @@ public class Balance {
     public int newVillageFamilies = 2;
 
     // income
-    public int castleIncome = 10;
+    /**
+     * Gold every family pays per turn at a low, medium and high tax. Low tax is small on purpose: a king who
+     * keeps it low has to earn with markets and mines; a higher tax pays more but costs happiness.
+     */
+    public int taxLow = 1;
+    public int taxMedium = 2;
+    public int taxHigh = 3;
+    public int castleIncome = 5;
     public int forestGold = 1;
-    public int goldMineIncome = 5;
-    public int marketIncome = 5;
+    public int goldMineIncome = 8;
+    public int marketIncome = 6;
     public int tradeDealIncome = 5;
     public int interestPer100 = 5;
-    public int interestMax = 20;
+    public int interestMax = 10;
     public int sadTaxPenalty = 1;
 
     // happiness (see turn.Happiness)
@@ -155,4 +174,13 @@ public class Balance {
     public int prestigePerAlly = 10;
     public int prestigePalace = 50;
     public int prestigeBrokenPromise = -20;
+
+    /** Gold one family pays per turn at this tax (before the sad people's discount). */
+    public int taxPerFamily(TaxRate rate) {
+        return switch (rate) {
+            case LOW -> taxLow;
+            case MEDIUM -> taxMedium;
+            case HIGH -> taxHigh;
+        };
+    }
 }

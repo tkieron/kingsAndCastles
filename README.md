@@ -29,6 +29,13 @@ A turn is resolved in fixed phases, so the result never depends on who clicked f
 
 All economic numbers are in `Balance.java`.
 
+Gold each turn (rules version 3): every family pays 1 / 2 / 3 gold at a low / medium / high tax, the castle
+gives 5, every forest field 1, a Gold mine 8, a Market 6 and the Treasury up to 10 in interest; soldiers cost upkeep.
+A low tax alone keeps a kingdom poor on purpose: gold has to come from markets, mines or a higher tax paid for with
+happiness. Games started under an older rules version keep their own numbers (`Balance.forVersion`).
+`engine/src/test/java/pl/kingscastles/engine/sim/EconomySim.java` plays 30 games of 60 turns and prints where the
+gold came from (run its `main`; `-Dv=2` uses the older numbers, `-Dset=marketIncome=7,...` tries other values).
+
 People's happiness is counted in points at the end of every turn (`turn/Happiness.java`): low tax +1, medium 0,
 high −2; +1 for every Market, Inn and Walls (and the finished Great Palace); −1 for every soldier above one per two
 families (settlers do not count); −2 when the food ran out. 3 points or more is happy (prestige bonus), below 0 is
