@@ -1,5 +1,6 @@
 import * as engine from 'kc-engine';
 import type { ServerMessage } from '../api';
+import { secondsForTurn, TURN_LENGTHS } from '../game/turnClock';
 import type { Controller, GameState, Lobby, Order, Problem, RoomSettings, Rules, Seat, Status } from '../types';
 
 /**
@@ -40,7 +41,6 @@ const RULES_VERSION = 7;
 type Listener = { token?: string; hostToken?: string; send: (m: ServerMessage) => void };
 
 const SAVE_KEY = 'kc.local.room';
-const TURN_LENGTHS = [0, 30, 60, 90, 120, 180];
 const AVATARS = 20;
 const REALM_MAX = 24;
 
@@ -148,7 +148,7 @@ function stateView(r: RoomRecord, me: string | null): GameState {
     code: r.code,
     status: r.status,
     turnEndsAt,
-    turnSeconds: r.settings.turnSeconds,
+    turnSeconds: secondsForTurn(r.settings.turnSeconds, v.turn),
     ready: [...ready],
     paused: !!r.paused,
     ...(r.paused && r.pausedBy ? { pausedBy: r.pausedBy } : {}),
@@ -174,7 +174,7 @@ function fire(change: 'view' | 'ready'): void {
 
 function startClock(): void {
   window.clearTimeout(timer);
-  const seconds = room!.settings.turnSeconds;
+  const seconds = secondsForTurn(room!.settings.turnSeconds, engine.turn());
   if (seconds <= 0) {
     turnEndsAt = undefined;
     return;

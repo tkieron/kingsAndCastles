@@ -70,6 +70,15 @@ Settings (environment variables):
 | `KC_PAUSED_ROOM_DAYS` | `30` | A frozen (paused) game is kept this many days instead |
 | `KC_AUTO_PAUSE_SECONDS` | `90` | A game with a turn clock freezes itself when no screen has been connected this long |
 
+### Turn clock
+
+The host picks a turn length in the lobby: 30, 45, 60, 90, 120 or 180 seconds, or no limit (the turn ends when
+everyone is ready). The default is 30 seconds. The first 10 turns get half as much time again (30 s becomes 45 s),
+while the children are still learning what to do (`RoomSettings.secondsForTurn`, `client/src/game/turnClock.ts`).
+A turn also ends as soon as every child is ready, and resolving it takes well under a second, so the clock is the
+upper bound: a 60-turn game with the default 30 s lasts at most 10 × 45 s + 50 × 30 s = 32.5 minutes, with 45 s at
+most 49 minutes. The lobby shows this upper bound under the two choices.
+
 ### Freezing a game
 
 Any child in the room or the host can freeze a running game (❄ in the top bar). The turn clock stops, the

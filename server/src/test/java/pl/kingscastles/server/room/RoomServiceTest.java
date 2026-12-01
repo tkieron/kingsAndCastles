@@ -140,6 +140,27 @@ class RoomServiceTest {
     }
 
     @Test
+    void theFirstTenTurnsGetHalfAsMuchTimeAgain() {
+        RoomService s = service();
+        Room room = s.create(new RoomSettings(30, 20, TWO_CHILDREN_NO_CLOCK.seats(), Controller.AI_BEGINNER));
+        s.join(room.code(), "Ania");
+        s.start(room.code(), room.record.hostToken);
+        for (int turn = 1; turn <= 12; turn++) {
+            long delay = room.timer.getDelay(java.util.concurrent.TimeUnit.SECONDS);
+            long shown = (room.turnEndsAt() - System.currentTimeMillis()) / 1000;
+            if (turn <= RoomSettings.WARMUP_TURNS) {
+                assertTrue(delay > 40 && delay <= 45, "turn " + turn + " lasts 45 s, was " + delay);
+                assertTrue(shown > 40 && shown <= 45, "the screens show 45 s in turn " + turn);
+            } else {
+                assertTrue(delay > 25 && delay <= 30, "turn " + turn + " lasts 30 s, was " + delay);
+                assertTrue(shown > 25 && shown <= 30, "the screens show 30 s in turn " + turn);
+            }
+            s.endTurn(room, turn);
+        }
+        s.stop();
+    }
+
+    @Test
     void aSavedGameComesBackExactlyAfterARestart() throws Exception {
         RoomService s = service();
         Room room = s.create(TWO_CHILDREN_NO_CLOCK);

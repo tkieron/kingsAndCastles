@@ -328,7 +328,7 @@ public class RoomService {
     }
 
     private void startTurnClock(Room room) {
-        int seconds = room.record.settings.turnSeconds();
+        int seconds = room.record.settings.secondsForTurn(room.game.state().turn);
         if (seconds <= 0) {
             room.turnEndsAt = null;
             return;
