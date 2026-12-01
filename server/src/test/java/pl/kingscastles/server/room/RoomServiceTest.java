@@ -397,4 +397,123 @@ class RoomServiceTest {
         assertTrue(room.paused(), "a minute later it works again");
         s.stop();
     }
+
+    // ------------------------------------------------------------------ "end the turn when most are done"
+
+    private static RoomSettings children(int count, int turnSeconds, boolean most) {
+        List<Controller> seats = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            seats.add(i < count ? Controller.HUMAN : Controller.AI_BEGINNER);
+        }
+        return new RoomSettings(turnSeconds, 20, seats, Controller.AI_BEGINNER, most);
+    }
+
+    private List<Player> startWith(RoomService s, Room room, int count) {
+        List<Player> players = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            players.add(s.join(room.code(), "Child" + i));
+        }
+        s.start(room.code(), room.record.hostToken);
+        return players;
+    }
+
+    @Test
+    void threeChildrenTheTurnEndsWhenTwoAreDone() {
+        RoomService s = service();
+        Room room = s.create(children(3, 60, true));
+        List<Player> p = startWith(s, room, 3);
+        s.ready(room.code(), p.get(0).token(), true);
+        assertEquals(1, room.game.state().turn, "one of three is not most");
+        s.ready(room.code(), p.get(1).token(), true);
+        assertEquals(2, room.game.state().turn, "two of three end the turn, the clock does not matter");
+        s.stop();
+    }
+
+    @Test
+    void withoutTheOptionThreeChildrenWaitForTheThird() {
+        RoomService s = service();
+        Room room = s.create(children(3, 60, false));
+        List<Player> p = startWith(s, room, 3);
+        s.ready(room.code(), p.get(0).token(), true);
+        s.ready(room.code(), p.get(1).token(), true);
+        assertEquals(1, room.game.state().turn);
+        assertFalse(room.shortened());
+        s.stop();
+    }
+
+    @Test
+    void fourChildrenHalfDoneCutAQuarterOffTheFullTurn() {
+        RoomService s = service();
+        Room room = s.create(children(4, 60, true));
+        List<Player> p = startWith(s, room, 4);
+        long full = room.turnEndsAt() - room.turnStartedAt;
+        assertEquals(90_000, full, "turn 1 is a warm-up turn: 60 s + half");
+
+        s.ready(room.code(), p.get(0).token(), true);
+        assertEquals(room.turnStartedAt + full, room.turnEndsAt(), "one of four changes nothing");
+        assertFalse(room.shortened());
+
+        s.ready(room.code(), p.get(1).token(), true);
+        assertEquals(1, room.game.state().turn, "half done does not end the turn");
+        assertTrue(room.shortened());
+        assertEquals(room.turnStartedAt + 67_500, room.turnEndsAt(), "90 s minus a quarter is 67.5 s");
+        long delay = room.timer.getDelay(java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertTrue(delay > 60_000 && delay <= 67_500, "the clock was moved too, was " + delay);
+
+        // taking Ready back and pressing it again does not cut a second time
+        s.ready(room.code(), p.get(1).token(), false);
+        s.ready(room.code(), p.get(1).token(), true);
+        assertEquals(room.turnStartedAt + 67_500, room.turnEndsAt());
+
+        s.ready(room.code(), p.get(2).token(), true);
+        s.ready(room.code(), p.get(3).token(), true);
+        assertEquals(2, room.game.state().turn, "everyone done still ends the turn at once");
+        assertFalse(room.shortened(), "the next turn starts whole");
+        assertEquals(room.turnStartedAt + 90_000, room.turnEndsAt());
+        s.stop();
+    }
+
+    @Test
+    void aTurnCutLateStillLeavesAFewSeconds() {
+        RoomService s = service();
+        Room room = s.create(children(2, 30, true));
+        List<Player> p = startWith(s, room, 2);
+        // pretend 40 of the 45 seconds have gone: a quarter off would already be over
+        room.turnStartedAt -= 40_000;
+        room.turnEndsAt -= 40_000;
+        long before = System.currentTimeMillis();
+        s.ready(room.code(), p.get(0).token(), true);
+        assertEquals(1, room.game.state().turn);
+        assertTrue(room.turnEndsAt() >= before + 5_000 - 1, "at least 5 s are left");
+        assertTrue(room.turnEndsAt() <= room.turnStartedAt + 45_000, "but never more than the turn had");
+        s.stop();
+    }
+
+    @Test
+    void aCutTurnGetsItsFullTimeAgainAfterAFreeze() {
+        RoomService s = service();
+        Room room = s.create(children(2, 30, true));
+        List<Player> p = startWith(s, room, 2);
+        s.ready(room.code(), p.get(0).token(), true);
+        assertTrue(room.shortened());
+        s.pause(room.code(), p.get(1).token(), true);
+        s.pause(room.code(), p.get(1).token(), false);
+        assertFalse(room.shortened());
+        assertTrue(room.ready().isEmpty());
+        assertEquals(room.turnStartedAt + 45_000, room.turnEndsAt());
+        s.stop();
+    }
+
+    @Test
+    void childrenOnAutopilotDoNotCount() {
+        RoomService s = service();
+        Room room = s.create(children(4, 60, true));
+        List<Player> p = startWith(s, room, 4);
+        // the fourth child left long ago: the computer plays for them, three children are left, an odd number
+        room.game.state().kingdom(Room.kingdomOfSeat(3)).autopilot = true;
+        s.ready(room.code(), p.get(0).token(), true);
+        s.ready(room.code(), p.get(1).token(), true);
+        assertEquals(2, room.game.state().turn, "two of the three who play are most");
+        s.stop();
+    }
 }

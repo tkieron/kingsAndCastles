@@ -65,7 +65,9 @@ public final class Views {
                         String winReason,
                         ReportView report,
                         boolean paused,
-                        String pausedBy) {
+                        String pausedBy,
+                        boolean endWhenMostDone, // the turn ends when most children are done (RoomSettings.early)
+                        boolean shortened) {     // ... and half of them already cut this turn short
     }
 
     /**

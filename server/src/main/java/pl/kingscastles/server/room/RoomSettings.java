@@ -13,8 +13,11 @@ import java.util.List;
  * @param seats       seven entries in kingdom order: HUMAN = a seat for a child, or a computer level.
  *                    A child seat nobody took is played by the computer at {@code emptySeatLevel}.
  * @param emptySeatLevel computer level for child seats left empty when the game starts
+ * @param endWhenMostDone "end the turn when most children are done" ({@link #early}); the turn length stays as chosen.
+ *                    Rooms saved before this option existed load with false.
  */
-public record RoomSettings(int turnSeconds, int maxTurns, List<Controller> seats, Controller emptySeatLevel) {
+public record RoomSettings(int turnSeconds, int maxTurns, List<Controller> seats, Controller emptySeatLevel,
+                           boolean endWhenMostDone) {
 
     public static final List<Integer> TURN_LENGTHS = List.of(0, 30, 45, 60, 90, 120, 180);
     /** The first turns of a game get more time: the children are still learning what to do. */
@@ -36,6 +39,35 @@ public record RoomSettings(int turnSeconds, int maxTurns, List<Controller> seats
             emptySeatLevel = Controller.AI_BEGINNER;
         }
         seats = List.copyOf(seats);
+    }
+
+    /** Without the "end when most are done" option, as before it existed. */
+    public RoomSettings(int turnSeconds, int maxTurns, List<Controller> seats, Controller emptySeatLevel) {
+        this(turnSeconds, maxTurns, seats, emptySeatLevel, false);
+    }
+
+    /** What "end the turn when most children are done" does with the turn right now. */
+    public enum Early { NONE, SHORTEN, END }
+
+    /** A shortened turn loses this share of its full length (a quarter). */
+    public static final double SHORTEN_BY = 0.25;
+    /** A shortened turn still leaves at least this much time, so the children see the clock jump before the turn ends. */
+    public static final int SHORTEN_LEAVES_AT_LEAST_SECONDS = 5;
+
+    /**
+     * The "end when most are done" rule. Only children who play count ({@code players}: not computer kings, not
+     * children whose kingdom the computer took over after they left). With an odd number of them, more than half
+     * done ends the turn at once. With an even number, half of them done cuts a quarter off the turn's full length
+     * (a game without a turn clock has nothing to cut). Everyone done ends the turn anyway, with or without the option.
+     */
+    public Early early(int done, int players) {
+        if (!endWhenMostDone || players <= 0 || done <= 0) {
+            return Early.NONE;
+        }
+        if (players % 2 == 1) {
+            return done * 2 > players ? Early.END : Early.NONE;
+        }
+        return done * 2 >= players && turnSeconds > 0 ? Early.SHORTEN : Early.NONE;
     }
 
     /**
@@ -63,6 +95,6 @@ public record RoomSettings(int turnSeconds, int maxTurns, List<Controller> seats
         return new RoomSettings(30, 60, List.of(
                 Controller.HUMAN, Controller.HUMAN, Controller.HUMAN,
                 Controller.AI_PRO, Controller.AI_BEGINNER, Controller.AI_ADVANCED, Controller.AI_ADVANCED),
-                Controller.AI_BEGINNER);
+                Controller.AI_BEGINNER, false);
     }
 }

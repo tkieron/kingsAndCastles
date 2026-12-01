@@ -11,6 +11,25 @@ export function secondsForTurn(turnSeconds: number, turn: number): number {
   return turn <= WARMUP_TURNS ? turnSeconds + Math.floor(turnSeconds / 2) : turnSeconds;
 }
 
+/** What "end the turn when most children are done" does with the turn right now. */
+export type Early = 'none' | 'shorten' | 'end';
+
+/**
+ * The same rule as RoomSettings.early on the server. Only children who play count (not computer kings, not children
+ * the computer took over). An odd number of them: more than half done ends the turn. An even number: half of them
+ * done cuts a quarter off the turn's full length (nothing to cut without a turn clock).
+ */
+export function early(on: boolean, turnSeconds: number, done: number, players: number): Early {
+  if (!on || players <= 0 || done <= 0) return 'none';
+  if (players % 2 === 1) return done * 2 > players ? 'end' : 'none';
+  return done * 2 >= players && turnSeconds > 0 ? 'shorten' : 'none';
+}
+
+/** A shortened turn ends a quarter of its full length early, but never sooner than 5 s from now. */
+export function shortenedEnd(startedAt: number, fullSeconds: number, now: number): number {
+  return Math.max(startedAt + Math.round(fullSeconds * 1000 * 0.75), now + 5000);
+}
+
 /** The longest the whole game can last on the turn clock, in whole minutes rounded up; 0 without a turn clock. */
 export function longestGameMinutes(turnSeconds: number, maxTurns: number): number {
   let sum = 0;
