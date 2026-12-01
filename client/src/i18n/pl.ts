@@ -242,7 +242,7 @@ export const pl: Record<Key, string> = {
   'market.sell': 'Sprzedaj jedzenie',
   'market.amount': 'Ile?',
   'market.taxTitle': 'Podatek',
-  'market.taxHelp': 'Większy podatek = więcej złota, ale mniej zadowolenia: niski +1, średni 0, wysoki −2. Liczy się na koniec tury.',
+  'market.taxHelp': 'Każda rodzina płaci co turę: niski {low}, średni {medium}, wysoki {high} złota. Większy podatek to mniej zadowolenia: niski +1, średni 0, wysoki −2. Liczy się na koniec tury.',
   'market.loan': 'Weź pożyczkę: {gold} złota teraz, oddasz {total}',
   'market.loanLeft': 'Musisz jeszcze oddać {n} złota.',
   'market.add': 'Dodaj rozkaz',

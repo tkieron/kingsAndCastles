@@ -33,6 +33,13 @@ describe('texts', () => {
     expect(keys.filter((k) => !(k in en) || !(k in pl))).toEqual([]);
   });
 
+  it('tells how much gold every family pays at each tax', () => {
+    setLang('pl');
+    expect(t('market.taxHelp', { low: 1, medium: 2, high: 3 })).toContain('niski 1, średni 2, wysoki 3 złota');
+    setLang('en');
+    expect(t('market.taxHelp', { low: 1, medium: 2, high: 3 })).toContain('low 1, medium 2, high 3 gold');
+  });
+
   it('writes happiness lines in words', () => {
     setLang('pl');
     expect(happinessText({ key: 'happy.tax', points: -2, params: { rate: 'HIGH' } })).toBe('Wysoki podatek');

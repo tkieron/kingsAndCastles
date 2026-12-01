@@ -636,7 +636,7 @@ public final class TurnResolver {
                 gain(k, "ledger.castle", b.castleIncome);
             }
             int families = own.stream().mapToInt(st -> st.families).sum();
-            int perFamily = Math.max(0, k.tax.goldPerFamily - (moodBefore == Mood.SAD ? b.sadTaxPenalty : 0));
+            int perFamily = Math.max(0, b.taxPerFamily(k.tax) - (moodBefore == Mood.SAD ? b.sadTaxPenalty : 0));
             gain(k, "ledger.tax", families * perFamily, "families", families, "each", perFamily);
 
             int forests = 0;
