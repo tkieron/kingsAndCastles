@@ -1,5 +1,6 @@
 import { hasKey, t } from '../i18n';
 import type { ChronicleEvent, GameState, HappinessLine, LedgerLine, Order } from '../types';
+import { signed } from './rules';
 
 const KINGDOM_PARAMS = new Set(['kingdom', 'by', 'from', 'to', 'with', 'a', 'b', 'vassal', 'attacker', 'defender', 'target']);
 
@@ -74,8 +75,16 @@ export function eventText(e: ChronicleEvent, opts: { short?: boolean } = {}): st
       return t('chronicle.battleShort', p);
     }
     p.result = t(e.params.attackerWins ? 'chronicle.attackerWon' : 'chronicle.defenderWon');
-    const support = Number(e.params.attackerSupport ?? 0);
-    p.support = support > 0 ? t('chronicle.support', { n: support }) : '';
+    // ", including support +1, terrain −1" after the attacker's sum and ", including terrain +2" after the defender's
+    const including = (support: number, terrain: number) => {
+      const parts = [
+        ...(support ? [t('chronicle.supportPart', { n: signed(support) })] : []),
+        ...(terrain ? [t('chronicle.terrainPart', { n: signed(terrain) })] : []),
+      ];
+      return parts.length ? t('chronicle.including', { list: parts.join(', ') }) : '';
+    };
+    p.support = including(Number(e.params.attackerSupport ?? 0), Number(e.params.attackerTerrain ?? 0));
+    p.defenderExtra = including(0, Number(e.params.defenderTerrain ?? 0));
   }
   if (e.key === 'chronicle.built') {
     p.where = e.params.settlement ? t('where.at', { settlement: p.settlement }) : '';

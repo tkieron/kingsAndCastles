@@ -107,4 +107,21 @@ describe('texts', () => {
     setLang('en');
     expect(eventText(fight('chronicle.battle', false), { short: true })).toBe('⚔ Fox (Knight) against Owl (Archer): Owl won.');
   });
+
+  it('names the terrain of both sides in a battle', () => {
+    const params = {
+      attacker: 'fox', attackerUnit: 'KNIGHT', attackerBase: 5, attackerBonus: 0, attackerSupport: 1, attackerTerrain: -1, attackerDice: 3, attackerTotal: 8,
+      defender: 'owl', defenderUnit: 'SPEARMAN', defenderBase: 3, defenderBonus: 2, defenderTerrain: 2, defenderDice: 1, defenderTotal: 6,
+      attackerWins: true,
+    };
+    setLang('pl');
+    const text = eventText({ phase: 5, key: 'chronicle.battle', visibleTo: [], params });
+    expect(text).toContain('= 8, w tym wsparcie +1, teren −1)');
+    expect(text).toContain('= 6, w tym teren +2)');
+    // an older game has no terrain numbers: nothing extra is written
+    const old = eventText({ phase: 5, key: 'chronicle.battle', visibleTo: [], params: { ...params, attackerSupport: 0, attackerTerrain: undefined, defenderTerrain: undefined } });
+    expect(old).not.toContain('teren');
+    expect(old).not.toContain('{');
+    setLang('en');
+  });
 });

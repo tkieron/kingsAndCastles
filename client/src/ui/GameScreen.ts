@@ -1,9 +1,9 @@
 import type { Link, ServerMessage } from '../api';
 import { append, h, word } from '../dom';
-import { t, type Key } from '../i18n';
+import { hasKey, t, type Key } from '../i18n';
 import { MapCanvas, type Overlay } from '../game/MapCanvas';
 import {
-  attackSupport, buildOptions, buildingCost, distance, goldCost, improvementAt, key, nearestVillageSpot, neighbours, payback, reachable, samePos,
+  attackSupport, attackTerrain, buildOptions, buildingCost, distance, goldCost, improvementAt, key, nearestVillageSpot, neighbours, payback, reachable, samePos,
   ordersAllowed, terrainAt, territory, unitRule, villageSpot,
 } from '../game/rules';
 import { addToMove, advise, countedOrders, kindOf, KINDS, moveOf, saving, type Kind, type Step } from '../game/advisor';
@@ -581,11 +581,16 @@ export class GameScreen {
     });
   }
 
-  /** "(support +1)" after a planned attack in the list, so the child sees why friends next to the enemy help. */
-  private supportNote(o: Order): string {
+  /** "(support +1, terrain −1)" after a planned attack in the list, so the child sees what changes the attack. */
+  private attackNote(o: Order): string {
     if (o.order !== 'attack') return '';
-    const n = attackSupport(this.rules, this.state!, this.draft, o.unitId, o.target);
-    return n > 0 ? ` ${t('o.support', { n })}` : '';
+    const support = attackSupport(this.rules, this.state!, this.draft, o.unitId, o.target);
+    const terrain = attackTerrain(this.rules, this.state!, this.draft, o.unitId, o.target);
+    const parts = [
+      ...(support ? [t('o.supportPart', { n: signed(support) })] : []),
+      ...(terrain ? [t('o.terrainPart', { n: signed(terrain) })] : []),
+    ];
+    return parts.length ? ` (${parts.join(', ')})` : '';
   }
 
   private unitEnd(u: UnitView): Pos {
@@ -767,7 +772,8 @@ export class GameScreen {
       const u = 'unitId' in o ? s.units.find((x) => x.id === o.unitId) : undefined;
       if (o.order === 'move' && u) overlay.moves.push({ from: u.pos, path: o.path });
       if (o.order === 'attack' && u) {
-        overlay.attacks.push({ from: this.unitEnd(u), to: o.target, support: attackSupport(this.rules, s, this.draft, u.id, o.target) });
+        const extra = attackSupport(this.rules, s, this.draft, u.id, o.target) + attackTerrain(this.rules, s, this.draft, u.id, o.target);
+        overlay.attacks.push({ from: this.unitEnd(u), to: o.target, extra });
       }
       if (o.order === 'build') {
         const st = s.settlements.find((x) => x.id === o.settlementId);
@@ -1039,6 +1045,9 @@ export class GameScreen {
       h('div', { class: 'row spread' }, h('span', { class: 'title' }, word(`u.${u.type}`)), h('span', { class: 'small' }, kingdomName(u.owner))),
       h('div', { class: 'small' }, t('sel.unitStats', { a: rule.attack, d: rule.defense, m: rule.move })),
       h('div', { class: 'small' }, t(`ud.${u.type}`)));
+    if ((this.rules.balance.favouriteTerrainBonus ?? 0) > 0 && hasKey(`ut.${u.type}`)) {
+      box.append(h('div', { class: 'small' }, t(`ut.${u.type}` as Key)));
+    }
     if (u.owner !== s.me) {
       box.append(this.nothingHere());
       return box;
@@ -1108,7 +1117,9 @@ export class GameScreen {
     const tc = terrainAt(s.map, p);
     const box = h('div', { class: 'parchment' },
       h('div', { class: 'title' }, t(`terrain.${tc}`)),
-      h('p', { class: 'small' }, t(`terrainHint.${tc}`)));
+      h('p', { class: 'small' }, t(`terrainHint.${tc}`)),
+      (this.rules.balance.favouriteTerrainBonus ?? 0) > 0 && hasKey(`terrainFight.${tc}`)
+        ? h('p', { class: 'small' }, t(`terrainFight.${tc}` as Key)) : null);
     const owner = territory(s)[p.y][p.x];
     const step = this.idea();
     const free = (this.me()?.gold ?? 0) - this.reserved();
@@ -1293,7 +1304,7 @@ export class GameScreen {
       const cost = goldCost(o, this.rules, s);
       list.append(h('div', { class: `order${problem ? ' problem' : ''}` },
         h('span', { class: 'n' }, String(i + 1)),
-        h('span', { class: 'text' }, orderText(o, s), this.supportNote(o), problem ? h('span', { class: 'why' }, t(problem.key)) : null),
+        h('span', { class: 'text' }, orderText(o, s), this.attackNote(o), problem ? h('span', { class: 'why' }, t(problem.key)) : null),
         h('span', { class: 'cost' }, cost ? `${cost}` : ''),
         h('button', {
           class: 'x', 'aria-label': t('o.remove'), title: t('o.remove'), disabled: this.amReady(),
