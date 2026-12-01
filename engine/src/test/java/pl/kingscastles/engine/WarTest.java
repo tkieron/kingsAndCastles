@@ -76,10 +76,12 @@ class WarTest {
 
         Combat.Result k = Combat.attack(w.s, knight, spear, new FixedDice(6, 1));
         assertEquals(3 + 3 + 1, k.defender().total());
-        assertEquals(5 + 6, k.attacker().total());
+        // knight 5 + ram next to the spearman supports 1 + dice 6
+        assertEquals(5 + 1 + 6, k.attacker().total());
 
         Combat.Result r = Combat.attack(w.s, ram, spear, new FixedDice(1, 1));
-        assertEquals(1 + 6 + 1, r.attacker().total());
+        // ram 1 + walls 6 + knight supports 1 + dice 1
+        assertEquals(1 + 6 + 1 + 1, r.attacker().total());
     }
 
     @Test
@@ -162,5 +164,78 @@ class WarTest {
         var battles = report.events().stream().filter(e -> e.key().equals("chronicle.battle")).toList();
         assertFalse(battles.isEmpty());
         assertEquals(UnitType.KNIGHT, battles.get(0).params().get("attackerUnit"));
+    }
+
+    @Test
+    void ownUnitsNextToTheDefenderSupportTheAttack() {
+        TestWorld w = TestWorld.meadow().war();
+        w.kingdom("fox", 0);
+        w.kingdom("owl", 0);
+        Unit target = w.unit("owl", UnitType.SPEARMAN, 5, 5);
+        Unit attacker = w.unit("fox", UnitType.SPEARMAN, 4, 5);
+
+        // alone: 2 + dice 4 = 6
+        Combat.Result alone = Combat.attack(w.s, attacker, target, new FixedDice(4, 1));
+        assertEquals(0, alone.attacker().support());
+        assertEquals(6, alone.attacker().total());
+
+        // one friend next to the defender (diagonal counts): +1
+        w.unit("fox", UnitType.ARCHER, 6, 6);
+        Combat.Result one = Combat.attack(w.s, attacker, target, new FixedDice(4, 1));
+        assertEquals(1, one.attacker().support());
+        assertEquals(1, one.attacker().bonus());
+        assertEquals(7, one.attacker().total());
+
+        // three friends: still at most +2
+        w.unit("fox", UnitType.KNIGHT, 5, 4);
+        w.unit("fox", UnitType.RAM, 5, 6);
+        Combat.Result many = Combat.attack(w.s, attacker, target, new FixedDice(4, 1));
+        assertEquals(2, many.attacker().support());
+        assertEquals(8, many.attacker().total());
+        // the defender gets no support
+        assertEquals(0, many.defender().support());
+    }
+
+    @Test
+    void settlersStrangersAndFarUnitsDoNotSupport() {
+        TestWorld w = TestWorld.meadow().war();
+        w.kingdom("fox", 0);
+        w.kingdom("owl", 0);
+        w.kingdom("cat", 0);
+        Unit target = w.unit("owl", UnitType.SPEARMAN, 5, 5);
+        Unit attacker = w.unit("fox", UnitType.SPEARMAN, 4, 5);
+        w.unit("fox", UnitType.SETTLER, 6, 5);      // settlers do not fight
+        w.unit("cat", UnitType.KNIGHT, 5, 4);       // another kingdom
+        w.unit("owl", UnitType.KNIGHT, 5, 6);       // the defender's own friend
+        w.unit("fox", UnitType.KNIGHT, 7, 5);       // two fields away
+        w.unit("fox", UnitType.ARCHER, 3, 5);       // next to the attacker, not to the defender
+        assertEquals(0, Combat.attack(w.s, attacker, target, new FixedDice(4, 1)).attacker().support());
+    }
+
+    @Test
+    void gamesStartedBeforeSupportKeepOneOnOneBattles() {
+        TestWorld w = TestWorld.meadow().war();
+        w.s.balance.supportMax = Balance.forVersion(3).supportMax;
+        w.kingdom("fox", 0);
+        w.kingdom("owl", 0);
+        Unit target = w.unit("owl", UnitType.SPEARMAN, 5, 5);
+        Unit attacker = w.unit("fox", UnitType.SPEARMAN, 4, 5);
+        w.unit("fox", UnitType.KNIGHT, 6, 5);
+        assertEquals(0, Combat.attack(w.s, attacker, target, new FixedDice(4, 1)).attacker().support());
+        assertEquals(2, Balance.forVersion(Balance.VERSION).supportMax);
+    }
+
+    @Test
+    void theChronicleShowsTheSupport() {
+        TestWorld w = TestWorld.meadow().war();
+        w.kingdom("fox", 1000);
+        w.kingdom("owl", 1000);
+        Unit target = w.unit("owl", UnitType.SPEARMAN, 5, 5);
+        Unit attacker = w.unit("fox", UnitType.KNIGHT, 4, 5);
+        w.unit("fox", UnitType.SPEARMAN, 6, 5);
+        w.order("fox", new Order.Attack(attacker.id, target.pos));
+        var report = w.endTurn();
+        var battle = report.events().stream().filter(e -> e.key().equals("chronicle.battle")).findFirst().orElseThrow();
+        assertEquals(1, battle.params().get("attackerSupport"));
     }
 }

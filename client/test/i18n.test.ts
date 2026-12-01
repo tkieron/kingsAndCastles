@@ -74,6 +74,20 @@ describe('texts', () => {
     setLang('en');
   });
 
+  it('names the support in a battle only when there was some', () => {
+    const params = {
+      attacker: 'fox', attackerUnit: 'SPEARMAN', attackerBase: 2, attackerBonus: 2, attackerSupport: 2, attackerDice: 3, attackerTotal: 7,
+      defender: 'owl', defenderUnit: 'SPEARMAN', defenderBase: 3, defenderBonus: 0, defenderDice: 1, defenderTotal: 4,
+      attackerWins: true,
+    };
+    setLang('pl');
+    expect(eventText({ phase: 5, key: 'chronicle.battle', visibleTo: [], params })).toContain('= 7, w tym wsparcie +2)');
+    const alone = eventText({ phase: 5, key: 'chronicle.battle', visibleTo: [], params: { ...params, attackerSupport: 0 } });
+    expect(alone).not.toContain('wsparcie');
+    expect(alone).not.toContain('{support}');
+    setLang('en');
+  });
+
   it('in the turn summary says only who fought whom and who won', () => {
     const fight = (key: string, attackerWins: boolean) => ({
       phase: 5, key, visibleTo: ['fox', 'owl'],
