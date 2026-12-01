@@ -137,6 +137,12 @@ and the child's own Ledger), `ready`, `problems`, `ordersOk` and `error`. Detail
 on phones and computers. All pixel art is drawn in code (`client/src/game/sprites.ts`), so there are no image files
 except the app icon, which `scripts/make-icons.mjs` draws during the build.
 
+The first screen asks what to do: **New game** or **Join a game** (a link with `?room=123456` opens Join with the
+code filled in; a saved seat still offers to go back to that game). On New game the host picks how many children
+play (1 to 7); the computer plays the other kingdoms, by default one Advanced, one Pro and the rest Beginners, and the
+host can change each one (`client/src/game/newGame.ts`). The offline version has no Join: one child against six
+computer kingdoms, each with its own level.
+
 ```bash
 cd client
 npm install

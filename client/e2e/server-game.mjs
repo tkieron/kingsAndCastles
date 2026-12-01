@@ -40,6 +40,9 @@ function check(ok, what) {
 
 try {
   const host = await open('host');
+  // the first screen asks what to do: the host sets up a new game, the children join one
+  await host.getByRole('button', { name: /Nowa gra/ }).click();
+  await host.getByRole('radio', { name: 'Graczy: 2' }).click();
   await host.getByRole('button', { name: 'Załóż pokój' }).click();
   await host.getByText('Podaj graczom ten kod').waitFor();
   const code = ((await host.textContent('body')).match(/room=(\d{6})/) ?? [])[1];
@@ -48,6 +51,7 @@ try {
   const kids = [];
   for (const name of ['Ania', 'Bartek']) {
     const page = await open(name);
+    await page.getByRole('button', { name: /Dołącz do gry/ }).click();
     const form = page.locator('form').first();
     await form.locator('input').nth(0).fill(code);
     await form.locator('input').nth(1).fill(name);

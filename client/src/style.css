@@ -43,6 +43,7 @@ h2 { font-size: 22px; }
 .good { color: var(--good); font-weight: 700; }
 .good-dark { color: var(--good-dark); font-weight: 700; }
 .bad { color: var(--bad); font-weight: 700; }
+.home .bad:empty { display: none; }
 .parchment .bad { color: #b3261e; }
 .gold { color: var(--gold); }
 .gold-light { color: var(--gold-light); }
@@ -99,7 +100,26 @@ h2 { font-size: 22px; }
 .card-light label { font-weight: 700; font-size: 14px; }
 .seats { display: flex; flex-direction: column; gap: 6px; }
 .seat-name { width: 110px; font-weight: 800; }
-.seats select { flex: 1; }
+.seats select { flex: 1; max-width: 320px; }
+.seat-row.human .seat-who { flex: 1; font-weight: 700; color: var(--gold-light); }
+.count-row { gap: 6px; }
+.count-pick { min-width: 40px; min-height: 44px; padding: 0 6px; font-size: 18px; font-weight: 800; }
+.count-pick.chosen { background: var(--gold); color: var(--ink); border-color: var(--ink); }
+.choose-title { font-size: 24px; }
+.home-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.choice {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; cursor: pointer;
+  background: var(--panel); color: inherit; border: 3px solid var(--ink); padding: 18px; font: inherit;
+  box-shadow: 4px 4px 0 var(--ink); transition: transform .08s;
+}
+.choice:hover { border-color: var(--gold); transform: translate(-1px, -1px); }
+.choice:focus-visible { outline: 3px solid var(--gold-light); outline-offset: 2px; }
+.choice-icon svg { width: 40px; height: 40px; }
+.choice-faces { display: flex; gap: 4px; }
+.choice-faces svg { width: 36px; height: 36px; border: 2px solid var(--ink); image-rendering: pixelated; }
+.choice-title { font-family: var(--pixel); font-weight: 800; font-size: 24px; color: var(--gold); }
+.choice-hint { font-size: 15px; line-height: 1.35; }
+.home .back { align-self: flex-start; }
 .lobby h1 { font-size: 32px; }
 .big-code {
   font-family: var(--pixel); font-size: 64px; letter-spacing: 12px; color: var(--gold); background: var(--top);

@@ -31,13 +31,13 @@ function check(ok, what) {
 /** The host opens a room for {children} children with a 60 s turn and the option on; everyone joins and starts. */
 async function game(children, screenshotForm) {
   const host = await open('host');
+  await host.getByRole('button', { name: /Nowa gra/ }).click();
   const form = host.locator('form', { has: host.getByRole('button', { name: 'Załóż pokój' }) });
   await form.locator('select').first().selectOption('60');
   const box = form.getByRole('checkbox', { name: /Koniec tury, gdy większość skończy/ });
   check(await box.isChecked(), 'the option is on for a new game');
-  for (let i = 0; i < 7; i++) {
-    await form.locator('.seats select').nth(i).selectOption(i < children ? 'HUMAN' : 'AI_BEGINNER');
-  }
+  await form.getByRole('radio', { name: `Graczy: ${children}` }).click();
+  for (let i = 0; i < 7 - children; i++) await form.locator('.seats select').nth(i).selectOption('AI_BEGINNER');
   if (screenshotForm) {
     await box.scrollIntoViewIfNeeded();
     await form.screenshot({ path: `${out}most-done-1-new-game.png` });
@@ -48,6 +48,7 @@ async function game(children, screenshotForm) {
   const kids = [];
   for (let i = 0; i < children; i++) {
     const page = await open(`child ${i}`);
+    await page.getByRole('button', { name: /Dołącz do gry/ }).click();
     const join = page.locator('form').first();
     await join.locator('input').nth(0).fill(code);
     await join.locator('input').nth(1).fill(`Dziecko${i + 1}`);
