@@ -98,6 +98,7 @@ class WarTest {
         w.endTurn();
         assertEquals(p(3, 2), knight.pos);
         assertEquals("fox", v.owner);
+        assertEquals(1, fox.conquests, "a taken village counts for prestige");
         assertEquals(30, owl.gold);
         assertEquals(20 - 5, fox.gold, "20 loot minus the knight's 5 upkeep");
     }
@@ -141,6 +142,7 @@ class WarTest {
         w.order("fox", new Order.Attack(knight.id, castle.pos));
         w.endTurn();
         assertEquals("fox", owl.overlord);
+        assertEquals(1, fox.conquests, "a taken castle counts for prestige");
         assertEquals("owl", castle.owner, "the castle stays the vassal's home");
         assertNotEquals(castle.pos, knight.pos, "the winner's unit steps out of the castle");
 

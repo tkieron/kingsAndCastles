@@ -1556,8 +1556,9 @@ export class GameScreen {
         h('span', { class: 'goal-text' }, t('goal.text', { left }), ' ', h('b', {}, t('goal.rank', { rank, all: s.kingdoms.length }))),
         h('span', { class: 'goal-how' }, t('goal.how'))),
       h('ul', {},
-        h('li', {}, t('goal.way1')),
-        h('li', {}, t('goal.way2', { gold: b.economicWinGold ?? 2000 })),
+        h('li', {}, t('goal.way1', { goldPer: b.prestigeGoldPer ?? 20 })),
+        h('li', {}, t('goal.way2', { palace: b.prestigePalace ?? 100 })),
+        h('li', {}, t('goal.war', { vassal: b.prestigePerVassal ?? 30, conquest: b.prestigePerConquest ?? 15 })),
         h('li', {}, t('goal.way3', { castles: b.militaryWinKingdoms ?? 4 }))),
       h('ol', { class: 'ranking light' }, ...ranking.map((k) => h('li', { class: k.id === me.id ? 'me-row' : '' },
         h('span', { class: 'dot', style: `background:${k.color}` }), `${kingdomName(k.id)} – ${k.prestige}${palaceMark(k, this.rules.balance.palaceInstallments)}`))));
