@@ -10,11 +10,20 @@ public class Balance {
      * The rules a new game is played by. A game saved earlier is replayed from its orders, so it keeps the
      * rules it started with ({@link #forVersion}); change this number whenever a change here alters replays.
      */
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
 
-    /** The numbers a game of this rules version was played with. 0 = before longer games (November 2026). */
+    /**
+     * The numbers a game of this rules version was played with. 0 = before longer games (November 2026),
+     * 1 = before happiness points (December 2026).
+     */
     public static Balance forVersion(int version) {
         Balance b = new Balance();
+        if (version < 2) {
+            b.happinessPoints = false;
+            b.happyTaxHigh = -1;
+            b.happyHunger = -1;
+            b.happyFrom = 1;
+        }
         if (version < 1) {
             b.ordersPerSettlement = 0;
             b.goldMineIncome = 10;
@@ -52,6 +61,23 @@ public class Balance {
     public int interestPer100 = 5;
     public int interestMax = 20;
     public int sadTaxPenalty = 1;
+
+    // happiness (see turn.Happiness)
+    /**
+     * Happiness points: every building for the people (market, inn, walls, finished Great Palace) adds
+     * {@link #happyPerPublicBuilding}, too many soldiers take points away, and sad people send nobody to the army.
+     * false = the older, simpler mood (tax, any inn, hunger).
+     */
+    public boolean happinessPoints = true;
+    public int happyTaxLow = 1;
+    public int happyTaxMedium = 0;
+    public int happyTaxHigh = -2;
+    public int happyPerPublicBuilding = 1;
+    public int happyHunger = -2;
+    /** Families per soldier the people accept calmly; every soldier above that takes one point away. */
+    public int familiesPerSoldier = 2;
+    /** Points from which people are happy; below 0 they are sad. */
+    public int happyFrom = 3;
 
     // food
     public int meadowFood = 2;

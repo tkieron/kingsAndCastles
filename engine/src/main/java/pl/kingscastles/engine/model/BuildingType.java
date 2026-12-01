@@ -22,6 +22,11 @@ public enum BuildingType {
         this.place = place;
     }
 
+    /** Built for the people, not for the king's purse or army: each one makes people a little happier. */
+    public boolean forPeople() {
+        return this == MARKET || this == INN || this == WALLS || this == GREAT_PALACE;
+    }
+
     public boolean onTile() {
         return place == Place.HILLS_TILE || place == Place.RIVER_TILE;
     }

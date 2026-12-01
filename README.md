@@ -29,6 +29,12 @@ A turn is resolved in fixed phases, so the result never depends on who clicked f
 
 All economic numbers are in `Balance.java`.
 
+People's happiness is counted in points at the end of every turn (`turn/Happiness.java`): low tax +1, medium 0,
+high −2; +1 for every Market, Inn and Walls (and the finished Great Palace); −1 for every soldier above one per two
+families (settlers do not count); −2 when the food ran out. 3 points or more is happy (prestige bonus), below 0 is
+sad: less tax, no growth and no new soldiers (a settler may still go). The child sees the points next to gold and
+food, and a click shows where they come from. Games started before this rule (`Balance.VERSION` 1) keep the older mood.
+
 ## Server
 
 `server/` is a small Spring Boot app: rooms with a 6-digit code, the turn clock, and a WebSocket for live play.

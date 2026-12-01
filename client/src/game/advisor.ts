@@ -114,6 +114,12 @@ export function advise(s: GameState, rules: Rules): Step[] {
   if (me.mood === 'SAD' && me.tax !== 'LOW') {
     offer({ id: 'tax-low', move: 'ECONOMY', text: t('adv.lowTax'), why: t('adv.why.lowTax'), target: { kind: 'panel' } }, 0);
   }
+  if (me.mood === 'SAD') {
+    // every building for the people is a point of happiness
+    for (const st of mine) buildIn(st, 'MARKET', t('adv.why.cheer'));
+    for (const v of villages) buildIn(v, 'INN', t('adv.why.cheer'));
+    for (const st of mine) buildIn(st, 'WALLS', t('adv.why.cheer'));
+  }
 
   // 2. a settler waits for its new village: found it here, or walk to the nearest good field
   for (const u of s.units.filter((x) => x.owner === me.id && x.type === 'SETTLER')) {

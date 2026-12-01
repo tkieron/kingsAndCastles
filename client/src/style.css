@@ -443,3 +443,17 @@ h2 { font-size: 22px; }
   .kinds.small .kind-btn { flex-direction: column; gap: 0; padding: 4px 2px; }
   .kinds.small .kind-name { font-size: 11px; }
 }
+
+/* happiness: the card opens a box that says where the points come from */
+.mood-card { text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.mood-card .row { gap: 6px; align-items: center; }
+.mood-card:hover, .mood-card.open { border-color: var(--gold); }
+.mood-card.sad { box-shadow: inset 0 0 0 2px var(--bad); }
+.happy-box ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.happy-lines li { display: flex; gap: 8px; align-items: baseline; }
+.happy-lines b { min-width: 2.2em; text-align: right; }
+.happy-box .good { color: var(--good-dark); }
+.happy-box .muted { color: inherit; opacity: 0.7; }
+.happy-total { display: flex; gap: 6px; align-items: center; border-top: 2px dashed currentColor; padding-top: 6px; font-weight: 700; }
+.happy-scale li { display: flex; gap: 6px; align-items: center; }
+.happy-scale svg { flex: none; }

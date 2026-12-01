@@ -4,6 +4,8 @@ import pl.kingscastles.engine.model.Enums.Controller;
 import pl.kingscastles.engine.model.Enums.Mood;
 import pl.kingscastles.engine.model.Enums.TaxRate;
 
+import java.util.List;
+
 public class Kingdom {
     public final String id;
     public final String name;
@@ -15,6 +17,9 @@ public class Kingdom {
     public int food;
     public TaxRate tax = TaxRate.LOW;
     public Mood mood = Mood.NORMAL;
+    /** Happiness points after the last turn, and where they came from (see turn.Happiness). */
+    public int happiness;
+    public List<HappinessLine> happinessLines = List.of();
 
     /** Gold still to pay back on the loan (0 = no loan). */
     public int loanLeft;
