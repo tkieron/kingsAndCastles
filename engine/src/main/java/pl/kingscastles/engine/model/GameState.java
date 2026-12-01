@@ -84,12 +84,20 @@ public class GameState {
         return x.equals(y) || hasTreaty(x, y, TreatyType.ALLIANCE);
     }
 
-    /** True when two kingdoms may not fight: same kingdom, the opening peace, a pact or an alliance. */
+    /** True when two kingdoms may not fight: same kingdom, the opening peace, a pact, an alliance, or overlord and vassal. */
     public boolean atPeace(String x, String y) {
         return x.equals(y)
                 || turn <= balance.peaceTurns
                 || hasTreaty(x, y, TreatyType.PACT)
-                || hasTreaty(x, y, TreatyType.ALLIANCE);
+                || hasTreaty(x, y, TreatyType.ALLIANCE)
+                || (balance.vassalPeace && vassalBond(x, y));
+    }
+
+    /** True when one of the two kingdoms is the other's vassal. */
+    public boolean vassalBond(String x, String y) {
+        Kingdom kx = kingdoms.get(x);
+        Kingdom ky = kingdoms.get(y);
+        return (kx != null && y.equals(kx.overlord)) || (ky != null && x.equals(ky.overlord));
     }
 
     public boolean hostile(String x, String y) {

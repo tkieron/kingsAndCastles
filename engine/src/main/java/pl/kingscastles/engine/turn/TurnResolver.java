@@ -507,8 +507,15 @@ public final class TurnResolver {
                 if (loser.id.equals(winner.overlord)) {
                     winner.overlord = null;
                 }
+                int loot = Math.max(0, loser.gold) * b.vassalLootPercent / 100;
+                if (loot > 0) {
+                    loser.gold -= loot;
+                    winner.gold += loot;
+                    ledger(loser.id, "ledger.vassalLootLost", -loot, "by", winner.id);
+                    ledger(winner.id, "ledger.vassalLoot", loot, "from", loser.id);
+                }
                 event(CAPTURE, "chronicle.castleCaptured", ALL, "castle", st.name, "by", winner.id, "vassal", loser.id,
-                        "tribute", b.vassalTribute);
+                        "tribute", b.vassalTribute, "loot", loot);
                 // the castle stays the vassal's home: the winner's unit steps out
                 for (Pos p : st.pos.neighbours()) {
                     if (s.map.passable(p) && s.unitAt(p).isEmpty() && s.settlementAt(p).isEmpty()) {

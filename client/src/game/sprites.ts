@@ -125,6 +125,17 @@ export function drawCastle(ctx: Ctx, x: number, y: number, s: number, flag: stri
   px(1, 10, 9, 0.6, PALETTE.ink);
 }
 
+/** A vassal's castle: a small banner in the overlord's colour with a gold crown, top-left. */
+export function drawVassalCrown(ctx: Ctx, x: number, y: number, s: number, overlord: string): void {
+  const px = grid(ctx, x, y, s);
+  px(0, 0, 5.4, 4.2, PALETTE.ink);
+  px(0.4, 0.4, 4.6, 3.4, overlord);
+  px(0.9, 2.1, 3.6, 1.2, PALETTE.gold);
+  px(0.9, 1, 0.8, 1.2, PALETTE.gold);
+  px(2.3, 0.7, 0.8, 1.5, PALETTE.gold);
+  px(3.7, 1, 0.8, 1.2, PALETTE.gold);
+}
+
 export function drawVillage(ctx: Ctx, x: number, y: number, s: number, roof: string): void {
   const px = grid(ctx, x, y, s);
   px(1, 5.5, 4, 3.5, PALETTE.wall);

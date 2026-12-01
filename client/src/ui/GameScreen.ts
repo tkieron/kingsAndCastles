@@ -12,7 +12,7 @@ import { keepInside, placeCard } from '../game/sheetPlace';
 import { greeted, INTRO, markGreeted, TOUR, Tutorial, tutorialSeen } from './Tutorial';
 import { grosikSvg } from './grosik';
 import { avatarSvg, avatarWho } from '../game/avatars';
-import { clock, eventText, happinessText, kingdomName, ledgerText, PALACE_NEWS, palaceMark, orderText, placeName, playerLabel, season, setRealms } from '../game/text';
+import { clock, eventText, happinessText, kingdomName, ledgerText, PALACE_NEWS, palaceMark, orderText, placeName, playerLabel, season, setRealms, vassalNews } from '../game/text';
 import type {
   BuildingType, ChronicleEvent, GameState, KingdomView, Order, Pos, ProposalView, Problem, Rules, SettlementView, TaxRate, TreatyType,
   UnitType, UnitView,
@@ -237,6 +237,14 @@ export class GameScreen {
 
   private settlementAt(p: Pos): SettlementView | undefined {
     return this.state?.settlements.find((s) => samePos(s.pos, p));
+  }
+
+  /** Overlord and vassal are at peace (rules version 8): no attacks between them. */
+  private vassalPeace(other: string): boolean {
+    if (!this.rules.balance.vassalPeace) return false;
+    const me = this.me();
+    const them = this.state?.kingdoms.find((k) => k.id === other);
+    return !!me && (me.overlord === other || them?.overlord === me.id);
   }
 
   private allies(): Set<string> {
@@ -607,7 +615,7 @@ export class GameScreen {
     for (const p of neighbours(from, s.map)) {
       const enemy = this.unitAt(p);
       const place = this.settlementAt(p);
-      const foe = (owner?: string) => !!owner && owner !== s.me && !friends.has(owner);
+      const foe = (owner?: string) => !!owner && owner !== s.me && !friends.has(owner) && !this.vassalPeace(owner);
       if ((enemy && foe(enemy.owner)) || (!enemy && place && foe(place.owner))) out.add(key(p));
     }
     return out;
@@ -915,7 +923,9 @@ export class GameScreen {
         h('span', { class: 'title' }, placeName(st.name)),
         h('span', { class: 'small' }, word(st.castle ? 'w.castle' : 'w.village'), ` · ${st.families}/${st.capacity} `, word('w.families'))));
     if (st.owner !== me.id) {
-      parchment.append(h('p', {}, t('sel.notYours', { name: kingdomName(st.owner) })), this.nothingHere());
+      const owner = s.kingdoms.find((k) => k.id === st.owner);
+      const note = owner?.overlord === me.id ? 'sel.vassalPlace' : me.overlord === st.owner ? 'sel.overlordPlace' : 'sel.notYours';
+      parchment.append(h('p', {}, t(note, { name: kingdomName(st.owner) })), this.nothingHere());
       return parchment;
     }
     const step = this.idea();
@@ -1589,6 +1599,8 @@ export class GameScreen {
     const mineIds = new Set([me.id]);
     // someone building the Great Palace or close to the economic win: every child must see it, first
     const palace = (r?.events ?? []).filter((e) => PALACE_NEWS.has(e.key));
+    // my castle taken, or a castle taken by me: say plainly what being an overlord or a vassal means
+    const vassal = vassalNews(r?.events ?? [], me.id, this.rules.balance);
     const aboutMe = (r?.events ?? []).filter((e) => !PALACE_NEWS.has(e.key) && (e.visibleTo.includes(me.id)
       || Object.values(e.params).some((v) => typeof v === 'string' && mineIds.has(v))
       || e.key.startsWith('event.')));
@@ -1602,6 +1614,9 @@ export class GameScreen {
           h('table', { class: 'ledger' }, ...r.ledger.map((l) => h('tr', {}, h('td', {}, ledgerText(l)),
             h('td', { class: l.gold >= 0 ? 'num good-dark' : 'num bad' }, signed(l.gold)))))) : null,
         palace.length ? h('ul', { class: 'sum-events sum-palace' }, ...palace.map((e) => h('li', {}, `🏰 ${eventText(e)}`))) : null,
+        ...vassal.map((v) => h('div', { class: `sum-vassal${v.won ? ' won' : ' lost'}` },
+          h('div', { class: 'sum-vassal-title' }, v.lines[0]),
+          h('ul', {}, ...v.lines.slice(1).map((l) => h('li', {}, l))))),
         h('div', { class: 'label dark' }, t('sum.happened')),
         aboutMe.length
           ? h('ul', { class: 'sum-events' }, ...aboutMe.slice(0, 6).map((e) => h('li', {}, eventText(e, { short: true }))))
