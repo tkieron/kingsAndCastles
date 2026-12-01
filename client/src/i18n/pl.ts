@@ -55,6 +55,10 @@ export const pl: Record<Key, string> = {
   'game.lastTurn': '{sign}{n} w ostatniej turze',
   'game.zoomIn': 'Większa mapa',
   'game.zoomOut': 'Mniejsza mapa',
+  'game.rotateLeft': 'Obróć mapę w lewo',
+  'game.rotateRight': 'Obróć mapę w prawo',
+  'game.map3d': 'Mapa 3D',
+  'game.map2d': 'Płaska mapa',
   'game.leave': 'Wyjdź z gry',
   'game.code': 'Pokój {code}',
 

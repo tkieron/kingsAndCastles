@@ -56,6 +56,10 @@ export const en = {
   'game.lastTurn': '{sign}{n} last turn',
   'game.zoomIn': 'Bigger map',
   'game.zoomOut': 'Smaller map',
+  'game.rotateLeft': 'Turn the map left',
+  'game.rotateRight': 'Turn the map right',
+  'game.map3d': '3D map',
+  'game.map2d': 'Flat map',
   'game.leave': 'Leave the game',
   'game.code': 'Room {code}',
 
