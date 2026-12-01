@@ -72,4 +72,48 @@ class RoomSettingsTest {
         assertThrows(IllegalArgumentException.class, () -> new RoomSettings(7, 60, SEATS, Controller.AI_BEGINNER));
         assertThrows(IllegalArgumentException.class, () -> new RoomSettings(-30, 60, SEATS, Controller.AI_BEGINNER));
     }
+
+    // ------------------------------------------------------------------ "end the turn when most are done"
+
+    private static RoomSettings most(int turnSeconds) {
+        return new RoomSettings(turnSeconds, 60, SEATS, Controller.AI_BEGINNER, true);
+    }
+
+    @Test
+    void withoutTheOptionOnlyEveryoneDoneEndsTheTurn() {
+        RoomSettings off = new RoomSettings(30, 60, SEATS, Controller.AI_BEGINNER);
+        assertFalse(off.endWhenMostDone(), "rooms saved before the option load without it");
+        assertEquals(RoomSettings.Early.NONE, off.early(2, 3));
+        assertEquals(RoomSettings.Early.NONE, off.early(2, 4));
+        assertFalse(RoomSettings.defaults().endWhenMostDone());
+    }
+
+    @Test
+    void anOddNumberOfChildrenEndsTheTurnWhenMostAreDone() {
+        RoomSettings s = most(30);
+        assertEquals(RoomSettings.Early.NONE, s.early(1, 3));
+        assertEquals(RoomSettings.Early.END, s.early(2, 3));
+        assertEquals(RoomSettings.Early.NONE, s.early(2, 5));
+        assertEquals(RoomSettings.Early.END, s.early(3, 5));
+        assertEquals(RoomSettings.Early.END, s.early(4, 7));
+        assertEquals(RoomSettings.Early.END, s.early(1, 1), "one child alone: done is everyone");
+        assertEquals(RoomSettings.Early.END, most(0).early(2, 3), "also without a turn clock");
+    }
+
+    @Test
+    void anEvenNumberOfChildrenCutsTheTurnShortWhenHalfAreDone() {
+        RoomSettings s = most(30);
+        assertEquals(RoomSettings.Early.NONE, s.early(1, 4));
+        assertEquals(RoomSettings.Early.SHORTEN, s.early(2, 4));
+        assertEquals(RoomSettings.Early.SHORTEN, s.early(3, 4));
+        assertEquals(RoomSettings.Early.SHORTEN, s.early(1, 2));
+        assertEquals(RoomSettings.Early.SHORTEN, s.early(3, 6));
+        assertEquals(RoomSettings.Early.NONE, most(0).early(2, 4), "without a turn clock there is nothing to cut");
+    }
+
+    @Test
+    void nobodyDoneOrNobodyPlayingChangesNothing() {
+        assertEquals(RoomSettings.Early.NONE, most(30).early(0, 3));
+        assertEquals(RoomSettings.Early.NONE, most(30).early(0, 0));
+    }
 }

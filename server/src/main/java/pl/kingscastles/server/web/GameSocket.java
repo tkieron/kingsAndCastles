@@ -35,7 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *   {"type":"pause","paused":true}                      freeze the game (false: carry on); a child or the host
  *   {"type":"ping"}
  * server → client
- *   {"type":"lobby",...}   {"type":"state",...}   {"type":"ready","ready":[...]}
+ *   {"type":"lobby",...}   {"type":"state",...}   {"type":"ready","ready":[...],"turnEndsAt":...,"shortened":false}
  *   {"type":"problems","problems":[...]}   {"type":"ordersOk"}   {"type":"error","error":"error.key"}   {"type":"pong"}
  * </pre>
  * A new "state" is sent to everyone when a turn ends or the game is frozen or resumed; it carries last turn's report.
@@ -161,12 +161,26 @@ public class GameSocket extends TextWebSocketHandler implements RoomService.List
             }
             switch (change) {
                 case LOBBY, TURN, PAUSE -> sendView(c);
-                case READY -> send(c.session, Map.of("type", "ready", "ready", room.ready()));
+                case READY -> send(c.session, readyMessage(room));
                 case ORDERS -> {
                     // others only learn that someone changed their mind when they press Ready; nothing to send
                 }
             }
         }
+    }
+
+    /** Who is ready, and the turn's end: "end when most are done" may have just moved it closer. */
+    private static Map<String, Object> readyMessage(Room room) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        synchronized (room) {
+            out.put("type", "ready");
+            out.put("ready", room.ready());
+            if (room.turnEndsAt() != null) {
+                out.put("turnEndsAt", room.turnEndsAt());
+            }
+            out.put("shortened", room.shortened());
+        }
+        return out;
     }
 
     private void sendView(Client c) {

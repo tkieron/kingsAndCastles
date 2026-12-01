@@ -17,6 +17,8 @@ export interface RoomSettings {
   maxTurns: number;
   seats: Controller[];
   emptySeatLevel: Controller;
+  /** The turn ends when most children are done (half of an even number cut it short); the turn length stays. */
+  endWhenMostDone?: boolean;
 }
 
 export interface Seat {
@@ -123,6 +125,10 @@ export interface GameState {
   paused?: boolean;
   /** Who froze it: a kingdom id, "host", or "auto" when everyone had left. */
   pausedBy?: string;
+  /** "End the turn when most are done" is on for this game. */
+  endWhenMostDone?: boolean;
+  /** ... and half of the children already cut this turn short. */
+  shortened?: boolean;
 }
 
 export interface Problem { orderIndex: number; key: string }

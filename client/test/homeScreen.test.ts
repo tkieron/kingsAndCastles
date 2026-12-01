@@ -75,8 +75,12 @@ describe('the start screen', () => {
     expect(root.querySelector('[aria-label="Długość tury"]')).toBeTruthy();
     expect(root.querySelector('[aria-label="Liczba tur"]')).toBeTruthy();
 
+    // "end the turn when most are done" stays on the new game screen, on by default
+    expect(root.querySelector<HTMLInputElement>('.check-row input[type=checkbox]')!.checked).toBe(true);
+
     root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
     await vi.waitFor(() => expect(go).toHaveBeenCalledWith({ code: '123456', hostToken: 'h' }));
+    expect(create.mock.calls[0][0].endWhenMostDone).toBe(true);
     expect(create.mock.calls[0][0].seats).toEqual(['HUMAN', 'HUMAN', 'AI_ADVANCED', 'AI_BEGINNER', 'AI_BEGINNER', 'AI_BEGINNER', 'AI_BEGINNER']);
     expect(create.mock.calls[0][0].turnSeconds).toBe(30);
     expect(create.mock.calls[0][0].maxTurns).toBe(60);

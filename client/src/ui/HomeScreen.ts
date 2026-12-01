@@ -22,6 +22,14 @@ function gameLength(turnSel: HTMLSelectElement, turnsSel: HTMLSelectElement): HT
   return el;
 }
 
+/** "End the turn when most children are done": on for a new game, the chosen turn length stays as it is. */
+function mostDoneField(): { el: HTMLElement; box: HTMLInputElement } {
+  const box = h('input', { type: 'checkbox', checked: true }) as HTMLInputElement;
+  const el = h('label', { class: 'check-row' }, box,
+    h('span', { class: 'col' }, t('home.mostDone'), h('span', { class: 'small muted-dark' }, t('home.mostDoneHint'))));
+  return { el, box };
+}
+
 /** How long a game can be, in turns. The server takes 10 to 90 (older rooms were shorter). */
 const TURN_COUNTS = [30, 45, 60, 75, 90];
 const DEFAULT_TURNS = 60;
@@ -207,6 +215,8 @@ export function homeScreen(rules: Rules | null, go: (seat: Seat) => void, relang
   const picker = seatPicker(rules, offline ? 1 : undefined);
   const emptySel = h('select', { class: 'input', 'aria-label': t('lobby.emptyLevel') },
     ...COMPUTER_LEVELS.map((l) => h('option', { value: l }, t(`ctl.${l}`))));
+  // one child offline: nobody else to wait for, so the option is only for games with a server
+  const mostDone = offline ? null : mostDoneField();
   const create = h('form', {
     class: 'card-light col gap new-game',
     onsubmit: async (e: Event) => {
@@ -224,6 +234,7 @@ export function homeScreen(rules: Rules | null, go: (seat: Seat) => void, relang
           maxTurns: Number(turnsSel.value),
           seats: picker.seats(),
           emptySeatLevel: emptySel.value as Controller,
+          ...(mostDone ? { endWhenMostDone: mostDone.box.checked } : {}),
         });
         if (soloWho) {
           const joined = await api.join(r.code, soloWho.name.value, soloWho.realm.value, soloWho.avatar());
@@ -245,6 +256,7 @@ export function homeScreen(rules: Rules | null, go: (seat: Seat) => void, relang
   soloWho?.el,
   h('div', { class: 'row wrap' }, h('label', { class: 'col' }, t('home.turnLength'), turnSel), h('label', { class: 'col' }, t('home.turns'), turnsSel)),
   gameLength(turnSel, turnsSel),
+  mostDone?.el,
   picker.el,
   offline ? null : h('label', { class: 'col' }, t('lobby.emptyLevel'), emptySel),
   h('button', { class: 'btn-ready', type: 'submit' }, t(offline ? 'home.soloButton' : 'home.createButton')));
