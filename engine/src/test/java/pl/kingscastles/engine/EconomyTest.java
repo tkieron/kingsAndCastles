@@ -31,7 +31,9 @@ class EconomyTest {
         assertEquals(116, fox.gold);
         // 8 meadows around x 2 food, 3 eaten
         assertEquals(50 + 16 - 3, fox.food);
-        assertEquals(Mood.HAPPY, fox.mood);
+        // low tax +1: fine, not yet happy (that takes buildings for the people)
+        assertEquals(Mood.NORMAL, fox.mood);
+        assertEquals(1, fox.happiness);
         assertEquals(4, castle.families, "a food surplus of 5+ grows the settlement");
         assertTrue(r.ledgers().get("fox").stream().anyMatch(l -> l.key().equals("ledger.tax") && l.gold() == 6));
     }

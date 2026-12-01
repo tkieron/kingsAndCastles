@@ -56,6 +56,22 @@ describe('Grosik, the advisor', () => {
     expect(steps[0].target).toEqual({ kind: 'settlement', id: 1, building: 'MARKET' });
   });
 
+  it('cheers sad people up: a lower tax first, then buildings for the people', () => {
+    const s = start();
+    s.kingdoms[0] = { ...fox(100), mood: 'SAD', tax: 'HIGH' };
+    const steps = advise(s, rules);
+    expect(steps.map((x) => x.id).slice(0, 2)).toEqual(['tax-low', 'build-1-MARKET']);
+    expect(steps[1].why).toContain('targ');
+  });
+
+  it('suggests a market to sad people even with a low tax (too big an army)', () => {
+    const s = start();
+    s.kingdoms[0] = { ...fox(100), mood: 'SAD', tax: 'LOW' };
+    const steps = advise(s, rules);
+    expect(steps[0].id).toBe('build-1-MARKET');
+    expect(steps[0].why).toContain('Ludzie są smutni');
+  });
+
   it('only suggests what the child can pay for', () => {
     const steps = advise(start(40), rules);
     expect(steps.map((x) => x.id)).toEqual(['build-2-FARM']);

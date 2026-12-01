@@ -15,6 +15,7 @@ import pl.kingscastles.engine.model.Unit;
 import pl.kingscastles.engine.model.UnitType;
 import pl.kingscastles.engine.order.Order;
 import pl.kingscastles.engine.order.OrderValidator;
+import pl.kingscastles.engine.turn.Happiness;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -142,6 +143,11 @@ public final class ComputerKing {
             case AI_ADVANCED -> 2 + s.turn / 8;
             default -> 3 + s.turn / 6;
         };
+        if (s.balance.happinessPoints) {
+            // a wise king keeps the army to what the people accept calmly (settlers are not soldiers)
+            int soldiers = Happiness.soldiers(s, kingdomId);
+            wanted = Math.min(wanted, army.size() - soldiers + Math.max(1, Happiness.calmSoldiers(s, kingdomId)));
+        }
         // every settlement may train one army in an Army move: the castle first, then the villages
         int missing = wanted - army.size();
         List<Settlement> camps = new ArrayList<>(s.settlementsOf(kingdomId));

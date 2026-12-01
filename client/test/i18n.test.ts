@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { en } from '../src/i18n/en';
 import { pl } from '../src/i18n/pl';
 import { setLang, t } from '../src/i18n';
-import { eventText } from '../src/game/text';
+import { eventText, happinessText } from '../src/game/text';
 
 function javaFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
@@ -23,6 +23,24 @@ describe('texts', () => {
     expect(keys.size).toBeGreaterThan(80);
     const missing = [...keys].filter((k) => k !== 'error.key' && (!(k in en) || !(k in pl)));
     expect(missing).toEqual([]);
+  });
+
+  it('explains every reason for happiness and every change of mood', () => {
+    const happiness = readFileSync(join(__dirname, '../../engine/src/main/java/pl/kingscastles/engine/turn/Happiness.java'), 'utf8');
+    const keys = [...happiness.matchAll(/"(happy\.[A-Za-z]+)"/g)].map((m) => m[1]);
+    expect(keys).toEqual(expect.arrayContaining(['happy.tax', 'happy.building', 'happy.army', 'happy.hunger']));
+    for (const mood of ['HAPPY', 'NORMAL', 'SAD']) keys.push(`chronicle.mood.${mood}`);
+    expect(keys.filter((k) => !(k in en) || !(k in pl))).toEqual([]);
+  });
+
+  it('writes happiness lines in words', () => {
+    setLang('pl');
+    expect(happinessText({ key: 'happy.tax', points: -2, params: { rate: 'HIGH' } })).toBe('Wysoki podatek');
+    expect(happinessText({ key: 'happy.building', points: 2, params: { building: 'MARKET', n: 2 } })).toBe('Targ × 2');
+    expect(happinessText({ key: 'happy.army', points: -1, params: { units: 4, calm: 3 } }))
+      .toBe('Żołnierze: 4. Bez narzekania: 3');
+    setLang('en');
+    expect(happinessText({ key: 'happy.tax', points: 1, params: { rate: 'LOW' } })).toBe('Low tax');
   });
 
   it('keeps the same placeholders in both languages', () => {

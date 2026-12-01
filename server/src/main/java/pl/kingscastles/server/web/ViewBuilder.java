@@ -7,6 +7,7 @@ import pl.kingscastles.engine.model.Pos;
 import pl.kingscastles.engine.model.Terrain;
 import pl.kingscastles.engine.model.Tile;
 import pl.kingscastles.engine.order.Order;
+import pl.kingscastles.engine.turn.Happiness;
 import pl.kingscastles.engine.turn.Scoring;
 import pl.kingscastles.engine.turn.TurnReport;
 import pl.kingscastles.server.room.Player;
@@ -58,7 +59,9 @@ public final class ViewBuilder {
                     k.overlord, k.mood, Scoring.prestige(s, k.id), k.palaceDone, k.palacePaid,
                     k.brokenPromiseUntil >= s.turn,
                     mine ? k.gold : null, mine ? k.food : null, mine ? k.loanLeft : null, mine ? k.tax : null,
-                    player == null ? null : player.realm(), player == null ? null : player.avatar()));
+                    player == null ? null : player.realm(), player == null ? null : player.avatar(),
+                    mine ? k.happiness : null, mine ? k.happinessLines : null,
+                    mine ? Happiness.noNewSoldiers(s, k) : null));
         }
         List<Views.SettlementView> settlements = s.settlements.stream()
                 .map(st -> new Views.SettlementView(st.id, st.name, st.pos, st.castle, st.owner, st.families,

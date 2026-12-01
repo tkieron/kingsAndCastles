@@ -746,10 +746,12 @@ public final class TurnResolver {
                     .ifPresent(st -> st.families--);
             event(MONEY, "chronicle.hunger", List.of(k.id));
         }
-        int moodScore = k.tax.moodEffect
-                + (own.stream().anyMatch(st -> works(st, BuildingType.INN)) ? 1 : 0)
-                - (hungry ? 1 : 0);
-        k.mood = moodScore >= 1 ? Mood.HAPPY : moodScore == 0 ? Mood.NORMAL : Mood.SAD;
+        Mood moodBefore = k.mood;
+        // older games count only buildings that already worked this turn; with points a new market cheers at once
+        Happiness.update(s, k, hungry, b.happinessPoints ? (st, t) -> st.buildings.contains(t) : this::works);
+        if (b.happinessPoints && k.mood != moodBefore) {
+            event(MONEY, "chronicle.mood." + k.mood, List.of(k.id), "points", k.happiness);
+        }
         if (surplus >= b.growthSurplus && k.mood != Mood.SAD) {
             own.stream().filter(st -> st.families < st.capacity()).min(Comparator.comparingInt(st -> st.families))
                     .ifPresent(st -> {

@@ -87,6 +87,8 @@ class GameFlowTest {
         assertEquals(7, s.get("kingdoms").size());
         for (JsonNode k : s.get("kingdoms")) {
             assertEquals(k.get("id").asText().equals("fox"), k.has("gold"), "only my own gold is shown: " + k);
+            assertEquals(k.get("id").asText().equals("fox"), k.has("happinessLines"), "only my own happiness: " + k);
+            assertEquals(k.get("id").asText().equals("fox"), k.has("noNewSoldiers"), "only my own happiness: " + k);
         }
 
         ws.sendMessage(new TextMessage("{\"type\":\"orders\",\"orders\":[{\"order\":\"setTax\",\"rate\":\"MEDIUM\"}]}"));
@@ -101,6 +103,11 @@ class GameFlowTest {
         JsonNode turn2 = next(inbox);
         assertEquals(2, turn2.at("/state/turn").asInt());
         assertEquals("MEDIUM", turn2.at("/state/kingdoms/0/tax").asText());
+        // medium tax: 0 points, nothing built yet, one spearman is fine, so the people are fine
+        assertEquals(0, turn2.at("/state/kingdoms/0/happiness").asInt());
+        assertEquals("happy.tax", turn2.at("/state/kingdoms/0/happinessLines/0/key").asText());
+        assertEquals("MEDIUM", turn2.at("/state/kingdoms/0/happinessLines/0/params/rate").asText());
+        assertFalse(turn2.at("/state/kingdoms/0/noNewSoldiers").asBoolean());
         assertEquals("Kraina Lisów", turn2.at("/state/kingdoms/0/realm").asText());
         assertEquals(3, turn2.at("/state/kingdoms/0/avatar").asInt());
         assertTrue(turn2.at("/state/report/ledger").size() > 0, "Ania sees her Ledger");

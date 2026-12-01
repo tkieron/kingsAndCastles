@@ -11,7 +11,7 @@ import { inkOn } from '../game/sprites';
 import { greeted, INTRO, markGreeted, TOUR, Tutorial, tutorialSeen } from './Tutorial';
 import { grosikSvg } from './grosik';
 import { avatarSvg, avatarWho } from '../game/avatars';
-import { clock, eventText, kingdomName, ledgerText, orderText, placeName, playerLabel, season, setRealms } from '../game/text';
+import { clock, eventText, happinessText, kingdomName, ledgerText, orderText, placeName, playerLabel, season, setRealms } from '../game/text';
 import type {
   BuildingType, ChronicleEvent, GameState, KingdomView, Order, Pos, ProposalView, Problem, Rules, SettlementView, TaxRate, TreatyType,
   UnitType, UnitView,
@@ -53,6 +53,8 @@ export class GameScreen {
   private tipNo = -1;
   private selection: Selection = null;
   private toast = '';
+  /** The "where does happiness come from" box under the stats is open. */
+  private happyOpen = false;
   private timeEl?: HTMLElement;
   private barEl?: HTMLElement;
   private ticker: number;
@@ -575,7 +577,8 @@ export class GameScreen {
             h('span', { class: 'chip-avatar', style: `border-color:${me.color}` }, avatarSvg(me.avatar, 22)), h('b', {}, kingdomName(me.id))),
           h('span', { class: 'mini', title: t('w.gold') }, '💰 ', h('b', { class: 'gold' }, String(me.gold ?? 0))),
           h('span', { class: 'mini', title: t('w.food') }, '🍖 ', h('b', {}, String(me.food ?? 0))),
-          h('span', { class: 'mini', title: t(`mood.${me.mood}`) }, moodFace(me.mood)),
+          h('span', { class: 'mini', title: `${t('w.mood')}: ${t(`mood.${me.mood}`)}` }, moodFace(me.mood),
+            me.happiness !== undefined ? h('b', {}, ` ${signed(me.happiness)}`) : null),
           h('span', { class: 'mini', title: t('goal.title') }, '🏆 ', h('b', {}, `${ranking.findIndex((k) => k.id === me.id) + 1}/${s.kingdoms.length}`)),
         ] : []),
         h('span', { class: 'spacer' }),
@@ -701,9 +704,19 @@ export class GameScreen {
         h('div', { class: 'card' }, h('span', { class: 'label' }, word('w.gold')), h('span', { class: 'big-num gold' }, String(me.gold ?? 0)),
           s.report ? h('span', { class: lastTurn >= 0 ? 'good small' : 'bad small' }, t('game.lastTurn', { sign: lastTurn >= 0 ? '+' : '', n: lastTurn })) : null),
         h('div', { class: 'card' }, h('span', { class: 'label' }, word('w.food')), h('span', { class: 'big-num' }, String(me.food ?? 0))),
-        h('div', { class: 'card' }, h('span', { class: 'label' }, word('w.mood')),
-          h('div', { class: 'row' }, moodFace(me.mood), word(`mood.${me.mood}`)),
-          h('span', { class: 'muted small' }, word(`tax.${me.tax ?? 'LOW'}`)))),
+        // happiness: the face, the points and a click to see where they come from
+        h('button', {
+          class: `card mood-card${this.happyOpen ? ' open' : ''}${me.mood === 'SAD' ? ' sad' : ''}`,
+          'aria-expanded': String(this.happyOpen), title: t('happy.show'),
+          onclick: () => {
+            this.happyOpen = !this.happyOpen;
+            this.renderPanel();
+          },
+        }, h('span', { class: 'label' }, t('w.mood')),
+        h('div', { class: 'row' }, moodFace(me.mood),
+          me.happiness !== undefined ? h('span', { class: 'big-num' }, signed(me.happiness)) : null),
+        h('span', { class: 'muted small' }, `${t(`mood.${me.mood}`)} ${this.happyOpen ? '▴' : '▾'}`))),
+      ...(this.happyOpen ? [this.happyBox(me)] : []),
       h('div', { class: 'small muted' }, h('b', { class: free < 0 ? 'bad' : 'gold' }, t('game.freeGold', { n: free }))),
       this.goal(),
       h('nav', { class: 'tabs', 'aria-label': 'Panel' }, ...TABS.map((tb) =>
@@ -809,25 +822,43 @@ export class GameScreen {
     return parchment;
   }
 
+  /** Where the happiness points come from, and what they mean: opened from the happiness card. */
+  private happyBox(me: KingdomView): HTMLElement {
+    const lines = me.happinessLines ?? [];
+    const face = (mood: string, text: string) => h('li', {}, moodFace(mood), h('span', {}, text));
+    return h('div', { class: 'happy-box parchment', role: 'region', 'aria-label': t('happy.title') },
+      h('div', { class: 'label dark' }, t('happy.title')),
+      h('ul', { class: 'happy-lines' }, ...lines.map((l) => h('li', {},
+        h('b', { class: l.points > 0 ? 'good' : l.points < 0 ? 'bad' : 'muted' }, signed(l.points)),
+        h('span', {}, happinessText(l))))),
+      h('div', { class: 'happy-total' }, moodFace(me.mood), h('b', {}, signed(me.happiness ?? 0)), ` ${t(`mood.${me.mood}`)}`),
+      h('ul', { class: 'happy-scale small' },
+        face('SAD', t('happy.scaleSad')), face('NORMAL', t('happy.scaleOk')), face('HAPPY', t('happy.scaleHappy'))),
+      h('p', { class: 'small muted' }, t('happy.rules', { per: this.rules.balance.familiesPerSoldier ?? 2 }), ' ', t('happy.when')));
+  }
+
   /** Training a new army in a castle or village: one of the Army moves. */
   private recruitOptions(st: SettlementView, free: number, locked: boolean): HTMLElement {
     const s = this.state!;
     const chosenUnit = this.draft.find((o) => o.order === 'recruit' && o.settlementId === st.id);
     const units = h('div', { class: 'grid2' });
+    // sad people send nobody to the army; a settler may still go
+    const sadPeople = this.me()?.noNewSoldiers === true;
     for (const u of this.rules.units) {
       const noBarracks = u.needsBarracks && !st.buildings.includes('BARRACKS');
+      const refused = sadPeople && u.type !== 'SETTLER';
       const chosen = chosenUnit?.order === 'recruit' && chosenUnit.unit === u.type;
       const others = chosenUnit ? goldCost(chosenUnit, this.rules, s) : 0;
       const short = chosen ? 0 : u.cost - (free + others);
       units.append(h('button', {
         class: `option${chosen ? ' chosen' : ''}`,
-        disabled: locked || noBarracks || short > 0,
+        disabled: locked || noBarracks || refused || short > 0,
         'data-tip': tipText(`u.${u.type}`),
         onclick: () => this.setOrder((o) => o.order === 'recruit' && o.settlementId === st.id,
           chosen ? undefined : { order: 'recruit', settlementId: st.id, unit: u.type }),
       },
       h('div', { class: 'opt-title' }, `${t(`u.${u.type}`)} · ${t('sel.cost', { n: u.cost })}`),
-      h('div', { class: 'opt-sub' }, noBarracks ? t('sel.needsBarracks') : short > 0 ? t('sel.short', { n: short })
+      h('div', { class: 'opt-sub' }, refused ? t('sel.peopleSad') : noBarracks ? t('sel.needsBarracks') : short > 0 ? t('sel.short', { n: short })
         : `${t(`ud.${u.type}`)} · −${u.upkeep}/${t('w.turn').toLowerCase()}`)));
     }
     // archers, knights and rams need barracks here: one click to build them (a Buildings move)
@@ -841,7 +872,8 @@ export class GameScreen {
         this.render();
       },
     }, `🏗 ${t('sel.buildBarracks', { cost: buildingCost(this.rules, 'BARRACKS') })}`) : null;
-    return h('div', { class: 'recruit' }, h('div', { class: 'label dark' }, t('sel.recruit')), units,
+    return h('div', { class: 'recruit' }, h('div', { class: 'label dark' }, t('sel.recruit')),
+      sadPeople ? h('p', { class: 'small bad' }, t('sel.peopleSadWhy')) : null, units,
       barracks ? h('p', { class: 'small' }, t('sel.barracksWhy')) : null, barracks);
   }
 
@@ -1196,6 +1228,7 @@ export class GameScreen {
     if (s.turn <= (b.peaceTurns ?? 5)) tips.push(t('tip.peace', { n: (b.peaceTurns ?? 5) + 1 }));
     if ((me.food ?? 0) < 20) tips.push(t('tip.hungry'));
     if (me.mood === 'SAD') tips.push(t('tip.sad'));
+    if ((me.happinessLines ?? []).some((l) => l.key === 'happy.army' && l.points < 0)) tips.push(t('tip.army'));
     if ((me.gold ?? 0) >= 150) tips.push(t('tip.rich'));
     if (upkeep >= 6) tips.push(t('tip.upkeep', { n: upkeep }));
     tips.push(t('tip.default'), t('tip.joke1'), t('tip.joke2'));
@@ -1337,7 +1370,8 @@ export class GameScreen {
       icon(kingdomName(me.id), h('span', { class: 'chip-avatar', style: `border-color:${me.color}` }, avatarSvg(me.avatar, 36))),
       icon(t('w.gold'), h('span', {}, '💰'), h('b', { class: 'gold' }, String(me.gold ?? 0))),
       icon(t('w.food'), h('span', {}, '🍖'), h('b', {}, String(me.food ?? 0))),
-      icon(t(`mood.${me.mood}`), moodFace(me.mood)),
+      icon(`${t('w.mood')}: ${t(`mood.${me.mood}`)}`, moodFace(me.mood),
+        ...(me.happiness !== undefined ? [h('b', {}, signed(me.happiness))] : [])),
       icon(t('w.ledger'), h('span', {}, '📒')),
       icon(t('w.chronicle'), h('span', {}, '📜')),
       h('span', { class: 'spacer' }),

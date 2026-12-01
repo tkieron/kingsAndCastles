@@ -11,6 +11,7 @@ import pl.kingscastles.engine.model.Tile;
 import pl.kingscastles.engine.model.Unit;
 import pl.kingscastles.engine.model.UnitType;
 import pl.kingscastles.engine.order.Order.*;
+import pl.kingscastles.engine.turn.Happiness;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -111,6 +112,9 @@ public final class OrderValidator {
                 }
                 if (r.unit().needsBarracks && !st.get().buildings.contains(BuildingType.BARRACKS)) {
                     yield "error.needsBarracks";
+                }
+                if (r.unit().canFight() && Happiness.noNewSoldiers(s, k)) {
+                    yield "error.peopleSad";
                 }
                 yield recruitedIn.add(r.settlementId()) ? null : "error.oneRecruitPerSettlement";
             }

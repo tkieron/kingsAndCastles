@@ -1,5 +1,5 @@
 import { hasKey, t } from '../i18n';
-import type { ChronicleEvent, GameState, LedgerLine, Order } from '../types';
+import type { ChronicleEvent, GameState, HappinessLine, LedgerLine, Order } from '../types';
 
 const KINGDOM_PARAMS = new Set(['kingdom', 'by', 'from', 'to', 'with', 'a', 'b', 'vassal', 'attacker', 'defender', 'target']);
 
@@ -71,6 +71,11 @@ export function eventText(e: ChronicleEvent): string {
     p.where = e.params.settlement ? t('where.at', { settlement: p.settlement }) : '';
   }
   return t(e.key, p);
+}
+
+/** One reason for the people's happiness, e.g. "Targ × 2". */
+export function happinessText(l: HappinessLine): string {
+  return t(l.key, niceParams(l.params));
 }
 
 export function ledgerText(l: LedgerLine): string {

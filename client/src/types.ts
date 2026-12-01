@@ -55,7 +55,15 @@ export interface KingdomView {
   food?: number;
   loanLeft?: number;
   tax?: TaxRate;
+  /** Happiness points after the last turn (own kingdom only); below 0 the people are sad. */
+  happiness?: number;
+  /** Where the points come from, e.g. {key:'happy.building', points:2, params:{building:'MARKET', n:2}}. */
+  happinessLines?: HappinessLine[];
+  /** Sad people send nobody to the army: only a settler may be trained. */
+  noNewSoldiers?: boolean;
 }
+
+export interface HappinessLine { key: string; points: number; params: Record<string, unknown> }
 
 export interface SettlementView {
   id: number;

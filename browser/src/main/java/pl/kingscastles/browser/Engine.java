@@ -8,6 +8,7 @@ import pl.kingscastles.engine.model.Enums.Controller;
 import pl.kingscastles.engine.model.Enums.TaxRate;
 import pl.kingscastles.engine.model.Enums.TreatyType;
 import pl.kingscastles.engine.model.GameState;
+import pl.kingscastles.engine.model.HappinessLine;
 import pl.kingscastles.engine.model.Kingdom;
 import pl.kingscastles.engine.model.Pos;
 import pl.kingscastles.engine.model.Settlement;
@@ -18,6 +19,7 @@ import pl.kingscastles.engine.model.UnitType;
 import pl.kingscastles.engine.order.Order;
 import pl.kingscastles.engine.order.OrderValidator.Problem;
 import pl.kingscastles.engine.turn.ChronicleEvent;
+import pl.kingscastles.engine.turn.Happiness;
 import pl.kingscastles.engine.turn.Scoring;
 import pl.kingscastles.engine.turn.TurnReport;
 
@@ -81,6 +83,14 @@ public final class Engine {
                 "interestPer100", b.interestPer100,
                 "interestMax", b.interestMax,
                 "sadTaxPenalty", b.sadTaxPenalty,
+                "happinessPoints", b.happinessPoints,
+                "happyTaxLow", b.happyTaxLow,
+                "happyTaxMedium", b.happyTaxMedium,
+                "happyTaxHigh", b.happyTaxHigh,
+                "happyPerPublicBuilding", b.happyPerPublicBuilding,
+                "happyHunger", b.happyHunger,
+                "familiesPerSoldier", b.familiesPerSoldier,
+                "happyFrom", b.happyFrom,
                 "meadowFood", b.meadowFood,
                 "riverFood", b.riverFood,
                 "lakeFood", b.lakeFood,
@@ -228,7 +238,10 @@ public final class Engine {
                     "prestige", Scoring.prestige(s, k.id), "palaceDone", k.palaceDone, "palacePaid", k.palacePaid,
                     "promiseBreaker", k.brokenPromiseUntil >= s.turn,
                     "gold", mine ? k.gold : null, "food", mine ? k.food : null,
-                    "loanLeft", mine ? k.loanLeft : null, "tax", mine ? k.tax : null));
+                    "loanLeft", mine ? k.loanLeft : null, "tax", mine ? k.tax : null,
+                    "happiness", mine ? k.happiness : null,
+                    "happinessLines", mine ? happinessLines(k) : null,
+                    "noNewSoldiers", mine ? Happiness.noNewSoldiers(s, k) : null));
         }
         List<Object> settlements = new ArrayList<>();
         for (Settlement st : s.settlements) {
@@ -259,6 +272,14 @@ public final class Engine {
                 "myOrders", me == null ? List.of() : orders(game.ordersOf(me)),
                 "finished", s.finished, "winners", new ArrayList<>(s.winners), "winReason", s.winReason,
                 "report", lastReport == null ? null : report(lastReport, me)));
+    }
+
+    private static List<Object> happinessLines(Kingdom k) {
+        List<Object> out = new ArrayList<>();
+        for (HappinessLine l : k.happinessLines) {
+            out.add(Json.obj("key", l.key(), "points", l.points(), "params", l.params()));
+        }
+        return out;
     }
 
     private static Map<String, Object> map(GameState s) {

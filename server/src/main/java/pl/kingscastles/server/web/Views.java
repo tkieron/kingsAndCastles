@@ -4,6 +4,7 @@ import pl.kingscastles.engine.model.BuildingType;
 import pl.kingscastles.engine.model.Enums.Controller;
 import pl.kingscastles.engine.model.Enums.Mood;
 import pl.kingscastles.engine.model.Enums.TaxRate;
+import pl.kingscastles.engine.model.HappinessLine;
 import pl.kingscastles.engine.model.Enums.TreatyType;
 import pl.kingscastles.engine.model.Pos;
 import pl.kingscastles.engine.model.UnitType;
@@ -78,14 +79,16 @@ public final class Views {
     }
 
     /**
-     * gold, food, loanLeft and tax are filled in only for the player's own kingdom. realm and avatar: the name and
+     * gold, food, loanLeft, tax and the happiness points (with their reasons, and whether sad people refuse new
+     * soldiers) are filled in only for the player's own kingdom. realm and avatar: the name and
      * picture the child chose (null for computer kings, or a realm left empty).
      */
     public record KingdomView(String id, String name, String color, String playerName, Controller controller,
                               boolean autopilot, String overlord, Mood mood, int prestige, boolean palaceDone,
                               int palacePaid, boolean promiseBreaker,
                               Integer gold, Integer food, Integer loanLeft, TaxRate tax,
-                              String realm, Integer avatar) {
+                              String realm, Integer avatar,
+                              Integer happiness, List<HappinessLine> happinessLines, Boolean noNewSoldiers) {
     }
 
     public record SettlementView(int id, String name, Pos pos, boolean castle, String owner, int families,

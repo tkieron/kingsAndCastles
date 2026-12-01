@@ -12,6 +12,7 @@ import pl.kingscastles.engine.model.UnitType;
 import pl.kingscastles.engine.order.Order;
 import pl.kingscastles.engine.order.OrderValidator;
 import pl.kingscastles.engine.order.OrderValidator.Problem;
+import pl.kingscastles.engine.turn.Happiness;
 import pl.kingscastles.engine.turn.TurnReport;
 import pl.kingscastles.engine.turn.TurnResolver;
 
@@ -100,6 +101,12 @@ public class Game {
             taken.add(village);
         }
         MapGenerator.placeRuins(setup.seed(), s.map, taken, n);
+        if (b.happinessPoints) {
+            // the people's points are known from the first turn (older games started with a plain "fine")
+            for (Kingdom k : s.kingdoms.values()) {
+                Happiness.update(s, k, false, (st, t) -> st.buildings.contains(t));
+            }
+        }
         return new Game(s);
     }
 
