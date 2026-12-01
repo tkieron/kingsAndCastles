@@ -32,7 +32,7 @@ describe('the game\'s own pictures', () => {
   });
 
   it('has a picture for every icon, the logo and the three moods', () => {
-    const names: IconName[] = ['gold', 'food', 'calendar', 'trophy', 'ledger', 'chronicle', 'army', 'build', 'economy', 'diplomacy', 'house', 'hammer'];
+    const names: IconName[] = ['gold', 'food', 'calendar', 'trophy', 'ledger', 'chronicle', 'army', 'build', 'economy', 'diplomacy', 'house', 'hammer', 'flag'];
     for (const n of names) expect(icon(n).childElementCount).toBeGreaterThan(0);
     expect(castleIcon(40).getAttribute('width')).toBe('40');
     expect(new Set(['HAPPY', 'OK', 'SAD'].map((m) => moodFace(m).innerHTML)).size).toBe(3);

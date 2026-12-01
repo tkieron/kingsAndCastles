@@ -46,7 +46,7 @@ export function moodFace(mood: string, size = 24): SVGSVGElement {
 }
 
 export type IconName = 'gold' | 'food' | 'calendar' | 'trophy' | 'ledger' | 'chronicle' | 'army' | 'build' | 'economy'
-| 'diplomacy' | 'house' | 'hammer';
+| 'diplomacy' | 'house' | 'hammer' | 'flag';
 
 const ICONS: Record<IconName, string> = {
   gold: [23, 17.5, 12].map((y) => `<path d="M5 ${y} v3.4 a11 4.4 0 0 0 22 0 v-3.4" fill="#e09a16" ${line}/><ellipse cx="16" cy="${y}" rx="11" ry="4.4" fill="#ffd451" ${line}/>`).join('')
@@ -81,6 +81,8 @@ const ICONS: Record<IconName, string> = {
     + `<path d="M14.6 19 L16.4 20.6 M17 17.6 L19 19.6" ${line} stroke-width="1.1"/>`,
   house: `<rect x="7" y="14" width="18" height="13" fill="#f6e7c4" ${line}/><path d="M4 15 L16 4 L28 15 Z" fill="#d8433b" ${line}/>`
     + `<rect x="13.5" y="19" width="5" height="8" fill="#7a4420" ${line}/><rect x="20" y="7" width="3" height="5" fill="#8a4f28" ${line}/>`,
+  flag: `<path d="M8 4 V29" ${line} stroke-width="2.4"/><path d="M8 5 C13 2 17 8 26 5 V17 C17 20 13 14 8 17 Z" fill="#fffaf0" ${line}/>`
+    + '<path d="M12 7.5 C15 7 17 10 22 9" fill="none" stroke="#d9cdb0" stroke-width="1.4" stroke-linecap="round"/>',
   hammer: `<path d="M9 13 L24 28" ${line} stroke-width="4.6"/><path d="M9 13 L24 28" stroke="#a8683a" stroke-width="2.4" stroke-linecap="round"/>`
     + `<path d="M4 12 L12 4 L19 8 L15 10 L10 15 L8 19 Z" fill="#c3ccd6" ${line}/>`,
 };

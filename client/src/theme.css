@@ -242,7 +242,10 @@ select.input { cursor: pointer; }
 /* messages: a small burnt sheet */
 .toast { border-width: 12px; border-image-width: 22px; padding: 2px 6px; font-weight: 800; }
 .game-over { display: flex; flex-direction: column; gap: 8px; }
-.game-over .title { color: #a3320f; font-size: 26px; font-weight: 800; }
+.game-over .title { color: #a3320f; font-size: 30px; font-weight: 800; }
+.game-over > p:first-of-type { font-size: 19px; font-weight: 800; }
+p.with-icon { display: flex; align-items: flex-start; gap: 8px; }
+li.with-icon { display: flex; }
 .game-over p { margin: 0; }
 .game-over .btn { align-self: flex-start; }
 

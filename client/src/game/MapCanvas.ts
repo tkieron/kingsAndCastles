@@ -72,7 +72,6 @@ export class MapCanvas {
     this.canvas.style.height = `${s.map.height * this.size}px`;
     const ctx = this.canvas.getContext('2d');
     if (!ctx) return;
-    ctx.imageSmoothingEnabled = false;
     const color = new Map(s.kingdoms.map((k) => [k.id, k.color]));
     const owner = territory(s);
 
@@ -181,9 +180,9 @@ export class MapCanvas {
       if (inPlace) {
         // an army inside a castle or village: a smaller badge in the corner, so the building stays visible
         const small = f * 0.62;
-        drawUnit(ctx, u.pos.x * f + f - small + f * 0.06, u.pos.y * f + f - small + f * 0.06, small, u.type, color.get(u.owner) ?? '#888', sel, o.letters);
+        drawUnit(ctx, u.pos.x * f + f - small + f * 0.06, u.pos.y * f + f - small + f * 0.06, small, u.type, color.get(u.owner) ?? '#888', sel);
       } else {
-        drawUnit(ctx, u.pos.x * f, u.pos.y * f, f, u.type, color.get(u.owner) ?? '#888', sel, o.letters);
+        drawUnit(ctx, u.pos.x * f, u.pos.y * f, f, u.type, color.get(u.owner) ?? '#888', sel);
       }
     }
 
