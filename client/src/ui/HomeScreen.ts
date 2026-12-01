@@ -46,7 +46,10 @@ export function identityFields(realmPlaceholder = ''): {
     class: 'input', maxlength: 20, autocomplete: 'nickname', required: true, 'aria-label': t('home.name'),
   }) as HTMLInputElement;
   name.addEventListener('invalid', () => name.setCustomValidity(t('error.badName')));
-  name.addEventListener('input', () => name.setCustomValidity(''));
+  name.addEventListener('input', () => {
+    name.setCustomValidity('');
+    name.classList.remove('missing');
+  });
   const realm = h('input', {
     class: 'input', maxlength: 24, autocomplete: 'off', 'aria-label': t('home.realm'), placeholder: realmPlaceholder,
   }) as HTMLInputElement;
@@ -71,6 +74,7 @@ export function identityFields(realmPlaceholder = ''): {
     type: 'button', class: 'btn who-pick', role: 'radio', 'aria-checked': 'false',
     onclick: () => {
       who = k;
+      whoRow.classList.remove('missing');
       kinds.forEach((b, n) => {
         const on = (['king', 'queen'] as Who[])[n] === k;
         b.classList.toggle('chosen', on);
@@ -79,16 +83,30 @@ export function identityFields(realmPlaceholder = ''): {
       showPictures();
     },
   }, avatarSvg(k === 'king' ? 0 : 10, 28), t(k === 'king' ? 'home.boy' : 'home.girl')));
+  const whoRow = h('div', { class: 'row who-row', role: 'radiogroup', 'aria-label': t('home.who') }, ...kinds);
   const el = h('div', { class: 'col gap' },
     h('label', { class: 'col' }, h('span', {}, t('home.name'), h('span', { class: 'need' }, ' *')), name),
-    h('div', { class: 'col' }, h('span', { class: 'field-title' }, t('home.who'), h('span', { class: 'need' }, ' *')),
-      h('div', { class: 'row who-row', role: 'radiogroup', 'aria-label': t('home.who') }, ...kinds)),
+    h('div', { class: 'col' }, h('span', { class: 'field-title' }, t('home.who'), h('span', { class: 'need' }, ' *')), whoRow),
     pictures,
     h('label', { class: 'col' }, t('home.realm'), realm, h('span', { class: 'small muted-dark' }, t('home.realmHint'))));
   return {
     el, name, realm,
     avatar: () => chosen ?? 0,
-    check: () => (!name.value.trim() ? t('error.badName') : who ? null : t('home.whoMissing')),
+    // marks what is missing (and leaves everything already filled in as it is), then says what it is
+    check: () => {
+      const noName = !name.value.trim();
+      name.classList.toggle('missing', noName);
+      whoRow.classList.toggle('missing', !who);
+      if (noName) {
+        name.focus({ preventScroll: true });
+        return t('error.badName');
+      }
+      if (!who) {
+        kinds[0].focus({ preventScroll: true });
+        return t('home.whoMissing');
+      }
+      return null;
+    },
   };
 }
 
