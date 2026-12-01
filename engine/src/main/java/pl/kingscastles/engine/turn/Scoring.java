@@ -20,13 +20,14 @@ public final class Scoring {
     public static int prestige(GameState s, String kingdomId) {
         Balance b = s.balance;
         Kingdom k = s.kingdom(kingdomId);
+        Territory territory = Territory.of(s);
         int p = Math.max(0, k.gold) / b.prestigeGoldPer;
         for (Settlement st : s.settlementsOf(kingdomId)) {
             p += st.families * b.prestigePerFamily;
             p += st.buildings.size() * b.prestigePerBuilding;
             p += b.prestigePerSettlement;
         }
-        p += countTileImprovements(s, kingdomId) * b.prestigePerBuilding;
+        p += countTileImprovements(s, territory, kingdomId) * b.prestigePerBuilding;
         if (k.mood == Mood.HAPPY) {
             p += b.prestigeHappy;
         }
@@ -36,13 +37,15 @@ public final class Scoring {
         }
         p += s.vassalsOf(kingdomId).size() * b.prestigePerVassal;
         p += k.conquests * b.prestigePerConquest;
+        if (b.bigKingdomFields > 0 || b.empireFields > 0) {
+            p += Empire.prestige(b, Empire.level(b, Empire.fields(s, territory, kingdomId)));
+        }
         p += k.brokenPromises * b.prestigeBrokenPromise;
         p -= k.loanLeft / 10;
         return p;
     }
 
-    private static int countTileImprovements(GameState s, String kingdomId) {
-        Territory territory = Territory.of(s);
+    private static int countTileImprovements(GameState s, Territory territory, String kingdomId) {
         int n = 0;
         for (int y = 0; y < s.map.height; y++) {
             for (int x = 0; x < s.map.width; x++) {

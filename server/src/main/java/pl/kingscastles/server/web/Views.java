@@ -93,7 +93,8 @@ public final class Views {
                               Integer gold, Integer food, Integer loanLeft, TaxRate tax,
                               String realm, Integer avatar,
                               Integer happiness, List<HappinessLine> happinessLines, Boolean noNewSoldiers,
-                              boolean surrendered) {
+                              boolean surrendered,
+                              Integer fields, int empireLevel) { // land now (null: not counted in this game); 1 big kingdom, 2 empire
     }
 
     public record SettlementView(int id, String name, Pos pos, boolean castle, String owner, int families,

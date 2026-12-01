@@ -51,6 +51,9 @@ export interface KingdomView {
   overlord?: string;
   /** A vassal that gave up without a fight: it pays no tribute. */
   surrendered?: boolean;
+  /** Fields of land now (missing when the game does not count land), and 1 for a big kingdom, 2 for an empire after the last turn (rules version 10). */
+  fields?: number;
+  empireLevel?: number;
   mood: Mood;
   prestige: number;
   palaceDone: boolean;

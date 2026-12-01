@@ -12,7 +12,7 @@ public class Balance {
      * The rules a new game is played by. A game saved earlier is replayed from its orders, so it keeps the
      * rules it started with ({@link #forVersion}); change this number whenever a change here alters replays.
      */
-    public static final int VERSION = 9;
+    public static final int VERSION = 10;
 
     /**
      * The numbers a game of this rules version was played with. 0 = before longer games (November 2026),
@@ -22,10 +22,15 @@ public class Balance {
      * 5 = before favourite terrain (December 2026),
      * 6 = before the Great King's final (no palace win, palace and conquests count at the end) (December 2026),
      * 7 = before the stronger vassal (loot from the treasury, peace between overlord and vassal) (December 2026),
-     * 8 = before surrender (an army on an enemy's land may ask it to give up and become a vassal) (December 2026).
+     * 8 = before surrender (an army on an enemy's land may ask it to give up and become a vassal) (December 2026),
+     * 9 = before the empire (a big land makes people happy and adds prestige) (December 2026).
      */
     public static Balance forVersion(int version) {
         Balance b = new Balance();
+        if (version < 10) {
+            b.bigKingdomFields = 0;
+            b.empireFields = 0;
+        }
         if (version < 9) {
             b.surrender = false;
         }
@@ -125,6 +130,15 @@ public class Balance {
     public int happyHunger = -2;
     /** Families per soldier the people accept calmly; every soldier above that takes one point away. */
     public int familiesPerSoldier = 2;
+    /**
+     * Living in an empire (see turn.Empire): a kingdom with this many fields of land is a big kingdom, with
+     * {@link #empireFields} an empire. A castle and a village hold about 42 fields; each new settlement adds up to 25.
+     * 0 = no such rule (older games).
+     */
+    public int bigKingdomFields = 60;
+    public int empireFields = 80;
+    public int happyBigKingdom = 1;
+    public int happyEmpire = 2;
     /** Points from which people are happy; below 0 they are sad. */
     public int happyFrom = 3;
 
@@ -233,6 +247,9 @@ public class Balance {
     /** For every village or castle the kingdom has taken in war (a lost one does not take it back). */
     public int prestigePerConquest = 15;
     public int prestigeBrokenPromise = -20;
+    /** For a big kingdom or an empire at the end (see turn.Empire). */
+    public int prestigeBigKingdom = 25;
+    public int prestigeEmpire = 50;
 
     /** Gold one family pays per turn at this tax (before the sad people's discount). */
     public int taxPerFamily(TaxRate rate) {

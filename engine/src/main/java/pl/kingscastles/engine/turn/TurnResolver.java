@@ -697,6 +697,7 @@ public final class TurnResolver {
         for (Kingdom k : s.kingdoms.values()) {
             List<Settlement> own = s.settlementsOf(k.id);
             Mood moodBefore = k.mood;
+            empire(k, territory);
 
             if (own.stream().anyMatch(st -> st.castle)) {
                 gain(k, "ledger.castle", b.castleIncome);
@@ -764,6 +765,22 @@ public final class TurnResolver {
                 k.autopilot = true;
                 event(MONEY, "chronicle.autopilot", ALL, "kingdom", k.id);
             }
+        }
+    }
+
+    /** Counts the kingdom's land and tells everyone when it becomes a big kingdom or an empire, or stops being one. */
+    private void empire(Kingdom k, Territory territory) {
+        if (b.bigKingdomFields <= 0 && b.empireFields <= 0) {
+            return; // older games do not count the land (the client then shows no empire goal)
+        }
+        k.fields = Empire.fields(s, territory, k.id);
+        int level = Empire.level(b, k.fields);
+        if (level != k.empireLevel) {
+            String key = level > k.empireLevel ? (level == 2 ? "chronicle.empireBecame" : "chronicle.bigKingdomBecame")
+                    : "chronicle.empireShrank";
+            event(MONEY, key, ALL, "kingdom", k.id, "fields", k.fields, "happy", Empire.happiness(b, level),
+                    "prestige", Empire.prestige(b, level));
+            k.empireLevel = level;
         }
     }
 

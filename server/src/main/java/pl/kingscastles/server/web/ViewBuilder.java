@@ -3,10 +3,12 @@ package pl.kingscastles.server.web;
 import pl.kingscastles.engine.Game;
 import pl.kingscastles.engine.model.GameState;
 import pl.kingscastles.engine.model.Kingdom;
+import pl.kingscastles.engine.model.Territory;
 import pl.kingscastles.engine.model.Pos;
 import pl.kingscastles.engine.model.Terrain;
 import pl.kingscastles.engine.model.Tile;
 import pl.kingscastles.engine.order.Order;
+import pl.kingscastles.engine.turn.Empire;
 import pl.kingscastles.engine.turn.Happiness;
 import pl.kingscastles.engine.turn.Scoring;
 import pl.kingscastles.engine.turn.TurnReport;
@@ -51,6 +53,8 @@ public final class ViewBuilder {
         GameState s = game.state();
 
         List<Views.KingdomView> kingdoms = new ArrayList<>();
+        boolean countsLand = s.balance.bigKingdomFields > 0 || s.balance.empireFields > 0;
+        Territory land = Territory.of(s);
         for (Kingdom k : s.kingdoms.values()) {
             boolean mine = k.id.equals(me);
             Player player = room.record.players.stream()
@@ -61,7 +65,8 @@ public final class ViewBuilder {
                     mine ? k.gold : null, mine ? k.food : null, mine ? k.loanLeft : null, mine ? k.tax : null,
                     player == null ? null : player.realm(), player == null ? null : player.avatar(),
                     mine ? k.happiness : null, mine ? k.happinessLines : null,
-                    mine ? Happiness.noNewSoldiers(s, k) : null, k.surrendered));
+                    mine ? Happiness.noNewSoldiers(s, k) : null, k.surrendered,
+                    countsLand ? Empire.fields(s, land, k.id) : null, k.empireLevel));
         }
         List<Views.SettlementView> settlements = s.settlements.stream()
                 .map(st -> new Views.SettlementView(st.id, st.name, st.pos, st.castle, st.owner, st.families,

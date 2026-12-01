@@ -13,6 +13,7 @@ import pl.kingscastles.engine.model.Kingdom;
 import pl.kingscastles.engine.model.Pos;
 import pl.kingscastles.engine.model.Settlement;
 import pl.kingscastles.engine.model.Tile;
+import pl.kingscastles.engine.model.Territory;
 import pl.kingscastles.engine.model.Treaty;
 import pl.kingscastles.engine.model.Unit;
 import pl.kingscastles.engine.model.UnitType;
@@ -20,6 +21,7 @@ import pl.kingscastles.engine.order.Order;
 import pl.kingscastles.engine.order.OrderValidator.Problem;
 import pl.kingscastles.engine.turn.ChronicleEvent;
 import pl.kingscastles.engine.turn.Happiness;
+import pl.kingscastles.engine.turn.Empire;
 import pl.kingscastles.engine.turn.Scoring;
 import pl.kingscastles.engine.turn.TurnReport;
 
@@ -145,7 +147,13 @@ public final class Engine {
                 "prestigePalace", b.prestigePalace,
                 "prestigePerVassal", b.prestigePerVassal,
                 "prestigePerConquest", b.prestigePerConquest,
-                "prestigeBrokenPromise", b.prestigeBrokenPromise);
+                "prestigeBrokenPromise", b.prestigeBrokenPromise,
+                "bigKingdomFields", b.bigKingdomFields,
+                "empireFields", b.empireFields,
+                "happyBigKingdom", b.happyBigKingdom,
+                "happyEmpire", b.happyEmpire,
+                "prestigeBigKingdom", b.prestigeBigKingdom,
+                "prestigeEmpire", b.prestigeEmpire);
     }
 
     /**
@@ -245,10 +253,12 @@ public final class Engine {
     public static String view(String me) {
         GameState s = game.state();
         List<Object> kingdoms = new ArrayList<>();
+        boolean countsLand = s.balance.bigKingdomFields > 0 || s.balance.empireFields > 0;
+        Territory land = Territory.of(s);
         for (Kingdom k : s.kingdoms.values()) {
             boolean mine = k.id.equals(me);
             kingdoms.add(Json.obj("id", k.id, "name", k.name, "color", k.color, "playerName", k.playerName,
-                    "controller", k.controller, "autopilot", k.autopilot, "overlord", k.overlord, "surrendered", k.surrendered, "mood", k.mood,
+                    "controller", k.controller, "autopilot", k.autopilot, "overlord", k.overlord, "surrendered", k.surrendered, "fields", countsLand ? Empire.fields(s, land, k.id) : null, "empireLevel", k.empireLevel, "mood", k.mood,
                     "prestige", Scoring.prestige(s, k.id), "palaceDone", k.palaceDone, "palacePaid", k.palacePaid,
                     "promiseBreaker", k.brokenPromiseUntil >= s.turn,
                     "gold", mine ? k.gold : null, "food", mine ? k.food : null,
