@@ -66,6 +66,8 @@ export function eventText(e: ChronicleEvent): string {
   const p = niceParams(e.params);
   if (e.key === 'chronicle.battle' || e.key === 'chronicle.meeting') {
     p.result = t(e.params.attackerWins ? 'chronicle.attackerWon' : 'chronicle.defenderWon');
+    const support = Number(e.params.attackerSupport ?? 0);
+    p.support = support > 0 ? t('chronicle.support', { n: support }) : '';
   }
   if (e.key === 'chronicle.built') {
     p.where = e.params.settlement ? t('where.at', { settlement: p.settlement }) : '';

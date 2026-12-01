@@ -189,3 +189,22 @@ export function nearestVillageSpot(state: GameState, rules: Rules, from: Pos): P
   }
   return undefined;
 }
+
+/**
+ * Support the engine will add to a planned attack (Combat.support): every other fighting unit of yours that
+ * stands next to the target after this turn's planned walks adds supportPerUnit, at most supportMax.
+ * A preview only: a battle on the way can still change it.
+ */
+export function attackSupport(rules: Rules, state: GameState, draft: Order[], attackerId: number, target: Pos): number {
+  const per = rules.balance.supportPerUnit ?? 0;
+  const max = rules.balance.supportMax ?? 0;
+  if (per <= 0 || max <= 0) return 0;
+  const end = (u: UnitView): Pos => {
+    const mv = draft.find((o) => o.order === 'move' && o.unitId === u.id);
+    return mv && mv.order === 'move' && mv.path.length ? mv.path[mv.path.length - 1] : u.pos;
+  };
+  const helpers = state.units.filter((u) => u.id !== attackerId && u.owner === state.me && u.type !== 'SETTLER')
+    .map(end)
+    .filter((p) => Math.max(Math.abs(p.x - target.x), Math.abs(p.y - target.y)) === 1).length;
+  return Math.min(max, helpers * per);
+}

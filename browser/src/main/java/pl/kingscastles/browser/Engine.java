@@ -112,6 +112,8 @@ public final class Engine {
                 "breakDelayTurns", b.breakDelayTurns,
                 "brokenPromiseMarkTurns", b.brokenPromiseMarkTurns,
                 "maxAllianceSize", b.maxAllianceSize,
+                "supportPerUnit", b.supportPerUnit,
+                "supportMax", b.supportMax,
                 "territoryRadius", b.territoryRadius,
                 "settlerMinDistance", b.settlerMinDistance,
                 "ruinsGoldMin", b.ruinsGoldMin,
