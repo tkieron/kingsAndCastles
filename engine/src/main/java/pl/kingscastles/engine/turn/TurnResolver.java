@@ -187,6 +187,10 @@ public final class TurnResolver {
                 continue;
             }
             s.proposals.remove(p.get());
+            if (a.type() == TreatyType.SURRENDER) {
+                giveUp(a.from(), o.kingdom);
+                continue;
+            }
             if (a.type() == TreatyType.ALLIANCE && (s.alliesOf(a.from()).size() + 1 >= b.maxAllianceSize
                     || s.alliesOf(o.kingdom).size() + 1 >= b.maxAllianceSize)) {
                 event(DEALS, "chronicle.allianceTooBig", List.of(a.from(), o.kingdom), "max", b.maxAllianceSize);
@@ -199,17 +203,43 @@ public final class TurnResolver {
         for (Owned o : ordersOf(RejectTreaty.class)) {
             RejectTreaty r = (RejectTreaty) o.order;
             boolean was = s.proposals.removeIf(x -> x.from().equals(r.from()) && x.to().equals(o.kingdom) && x.type() == r.type());
-            if (was) {
+            if (was && r.type() == TreatyType.SURRENDER) {
+                event(DEALS, "chronicle.surrenderRefused", List.of(r.from(), o.kingdom), "by", o.kingdom, "from", r.from());
+            } else if (was) {
                 event(DEALS, "chronicle.treatyRejected", List.of(r.from(), o.kingdom), "by", o.kingdom, "from", r.from(), "type", r.type());
             }
         }
         s.proposals.removeIf(p -> p.turn() < s.turn);
+        Territory territory = Territory.of(s);
         for (Owned o : ordersOf(ProposeTreaty.class)) {
             ProposeTreaty p = (ProposeTreaty) o.order;
+            if (p.type() == TreatyType.SURRENDER) {
+                String why = Surrender.whyNot(s, territory, o.kingdom, p.to());
+                if (why != null) {
+                    event(DEALS, "chronicle.surrenderNotAsked", List.of(o.kingdom), "to", p.to(), "why", why);
+                    continue;
+                }
+                s.proposals.removeIf(x -> x.from().equals(o.kingdom) && x.to().equals(p.to()) && x.type() == p.type());
+                s.proposals.add(new GameState.Proposal(o.kingdom, p.to(), p.type(), s.turn));
+                event(DEALS, "chronicle.surrenderDemanded", List.of(o.kingdom, p.to()), "from", o.kingdom, "to", p.to());
+                continue;
+            }
             s.proposals.removeIf(x -> x.from().equals(o.kingdom) && x.to().equals(p.to()) && x.type() == p.type());
             s.proposals.add(new GameState.Proposal(o.kingdom, p.to(), p.type(), s.turn));
             event(DEALS, "chronicle.treatyProposed", List.of(o.kingdom, p.to()), "from", o.kingdom, "to", p.to(), "type", p.type());
         }
+    }
+
+    /** The kingdom that answered yes gives up: a vassal with no loot and no tribute (see {@link Surrender}). */
+    private void giveUp(String overlord, String vassal) {
+        if (!Surrender.canGiveUp(s, overlord, vassal)) {
+            event(DEALS, "chronicle.surrenderTooLate", List.of(overlord, vassal), "vassal", vassal, "by", overlord);
+            return;
+        }
+        Kingdom v = s.kingdom(vassal);
+        v.overlord = overlord;
+        v.surrendered = true;
+        event(DEALS, "chronicle.surrendered", ALL, "vassal", vassal, "by", overlord);
     }
 
     // ---------------------------------------------------------------- 2. gifts
@@ -238,6 +268,7 @@ public final class TurnResolver {
             ledger(k.overlord, "ledger.freedomPaid", b.freedomPrice, "from", o.kingdom);
             event(GIFTS, "chronicle.freedomBought", ALL, "kingdom", o.kingdom, "from", k.overlord);
             k.overlord = null;
+            k.surrendered = false;
         }
     }
 
@@ -503,9 +534,11 @@ public final class TurnResolver {
                     continue;
                 }
                 loser.overlord = winner.id;
+                loser.surrendered = false;
                 winner.conquests++;
                 if (loser.id.equals(winner.overlord)) {
                     winner.overlord = null;
+                    winner.surrendered = false;
                 }
                 int loot = Math.max(0, loser.gold) * b.vassalLootPercent / 100;
                 if (loot > 0) {
@@ -687,7 +720,7 @@ public final class TurnResolver {
                 gain(k, "ledger.oldKingsGift", b.helpGold);
                 event(MONEY, "chronicle.oldKingsGift", ALL, "kingdom", k.id, "gold", b.helpGold);
             }
-            if (k.overlord != null) {
+            if (k.overlord != null && !k.surrendered) {
                 int tribute = Math.min(b.vassalTribute, Math.max(0, k.gold));
                 k.gold -= tribute;
                 s.kingdom(k.overlord).gold += tribute;

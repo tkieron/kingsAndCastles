@@ -16,6 +16,7 @@ import pl.kingscastles.engine.model.UnitType;
 import pl.kingscastles.engine.order.Order;
 import pl.kingscastles.engine.order.OrderValidator;
 import pl.kingscastles.engine.turn.Happiness;
+import pl.kingscastles.engine.turn.Surrender;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -77,6 +78,8 @@ public final class ComputerKing {
             case Order.BuildOnTile b -> armyFirst ? 4 : 2;
             case Order.Build b -> armyFirst ? 5 : 3;
             case Order.MarketTrade m -> 7;
+            // a demand to surrender never stops the army in its army turns (armyFirst): it waits for a quieter turn
+            case Order.ProposeTreaty p when p.type() == TreatyType.SURRENDER -> armyFirst ? 8 : 1;
             case Order.ProposeTreaty p -> 1;
             default -> 9;
         };
@@ -99,7 +102,8 @@ public final class ComputerKing {
             if (!p.to().equals(kingdomId)) {
                 continue;
             }
-            boolean accept = p.type() != TreatyType.ALLIANCE || level != Controller.AI_BEGINNER;
+            boolean accept = p.type() == TreatyType.SURRENDER ? giveUp(s, kingdomId, p.from(), level)
+                    : p.type() != TreatyType.ALLIANCE || level != Controller.AI_BEGINNER;
             if (accept) {
                 out.add(new Order.AcceptTreaty(p.from(), p.type()));
             }
@@ -183,6 +187,16 @@ public final class ComputerKing {
             }
         }
 
+        // a strong king with a soldier on a weaker enemy's land asks it to give up (every third turn, not to pester)
+        if (level != Controller.AI_BEGINNER && s.balance.surrender && s.turn % 3 == 0) {
+            int mine = Happiness.soldiers(s, kingdomId);
+            s.kingdoms.values().stream()
+                    .filter(o -> Surrender.whyNot(s, territory, kingdomId, o.id) == null)
+                    .filter(o -> mine >= 2 * Math.max(1, Happiness.soldiers(s, o.id)))
+                    .min(Comparator.comparingInt((Kingdom o) -> Happiness.soldiers(s, o.id)).thenComparing(o -> o.id))
+                    .ifPresent(o -> out.add(new Order.ProposeTreaty(o.id, TreatyType.SURRENDER)));
+        }
+
         // pro kings look for friends
         if (level == Controller.AI_PRO && s.turn % 4 == 1) {
             // the nearest neighbour, so that not every king writes to the same one
@@ -195,6 +209,30 @@ public final class ComputerKing {
         }
         // each wish on its own must be a valid order; the chosen move is checked again as a whole
         return out.stream().filter(o -> OrderValidator.validate(s, kingdomId, List.of(o)).isEmpty()).toList();
+    }
+
+    /**
+     * Does a computer king give up when asked? Never for a child's kingdom played by the computer while the child is
+     * away. Otherwise only when the one asking is much stronger and its soldier is on our
+     * land: a beginner when it has more soldiers, an advanced king when twice as many, a pro king when three times as
+     * many, and a pro king never when giving up would hand the other the military win.
+     */
+    static boolean giveUp(GameState s, String kingdomId, String from, Controller level) {
+        // a child on autopilot decides this alone when they come back: the offer simply runs out
+        if (s.kingdom(kingdomId).isHuman()) {
+            return false;
+        }
+        if (!Surrender.canGiveUp(s, from, kingdomId) || !Surrender.soldierOnLand(s, Territory.of(s), from, kingdomId)) {
+            return false;
+        }
+        int mine = Happiness.soldiers(s, kingdomId);
+        int theirs = Happiness.soldiers(s, from);
+        return switch (level) {
+            case AI_BEGINNER -> theirs > mine;
+            case AI_ADVANCED -> theirs >= 2 * Math.max(1, mine);
+            default -> theirs >= 3 * Math.max(1, mine)
+                    && 2 + s.vassalsOf(from).size() < s.balance.militaryWinKingdoms;
+        };
     }
 
     /** Drops orders the validator rejects (and the last costly ones if money runs short). */

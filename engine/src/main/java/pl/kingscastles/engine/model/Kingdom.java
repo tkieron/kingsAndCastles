@@ -25,6 +25,8 @@ public class Kingdom {
     public int loanLeft;
     /** Kingdom this one is a vassal of, or null. */
     public String overlord;
+    /** The kingdom gave up without a fight (rules version 9): a vassal that pays no tribute. */
+    public boolean surrendered;
     /** Turn until which the kingdom carries the "broken promise" mark. */
     public int brokenPromiseUntil;
     public int brokenPromises;

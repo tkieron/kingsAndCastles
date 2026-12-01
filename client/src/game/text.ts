@@ -46,6 +46,8 @@ export function niceParams(params: Record<string, unknown>): Record<string, unkn
       out[name] = kingdomName(value);
     } else if (PLACE_PARAMS.has(name)) {
       out[name] = placeName(value);
+    } else if (name === 'why' && hasKey(value)) {
+      out[name] = t(value);
     } else if (name === 'winners') {
       out[name] = value.split(',').filter(Boolean).map(kingdomName).join(', ');
     } else if (hasKey(`b.${value}`)) {
@@ -135,10 +137,13 @@ export function orderText(o: Order, s: GameState): string {
     case 'buyFreedom':
       return t('o.buyFreedom');
     case 'proposeTreaty':
+      if (o.type === 'SURRENDER') return t('o.demandSurrender', { to: kingdomName(o.to) });
       return t('o.proposeTreaty', { type: t(`t.${o.type}`), to: kingdomName(o.to) });
     case 'acceptTreaty':
+      if (o.type === 'SURRENDER') return t('o.giveUp', { from: kingdomName(o.from) });
       return t('o.acceptTreaty', { type: t(`t.${o.type}`), from: kingdomName(o.from) });
     case 'rejectTreaty':
+      if (o.type === 'SURRENDER') return t('o.refuseSurrender', { from: kingdomName(o.from) });
       return t('o.rejectTreaty', { type: t(`t.${o.type}`), from: kingdomName(o.from) });
     case 'breakTreaty':
       return t('o.breakTreaty', { type: t(`t.${o.type}`), with: kingdomName(o.with) });
@@ -164,13 +169,26 @@ export function palaceMark(k: { palaceDone: boolean; palacePaid: number }, insta
 }
 
 /**
- * What a taken castle means for this child, line by line: the new overlord sees what they won, the new vassal
+ * What a taken castle, or a kingdom that gave up, means for this child, line by line: the new overlord sees what they won, the new vassal
  * what they lost and how to get free. Empty when no castle of theirs, or by them, was taken this turn.
  */
 export function vassalNews(events: ChronicleEvent[], me: string, balance: Record<string, unknown>): { won: boolean; lines: string[] }[] {
   const out: { won: boolean; lines: string[] }[] = [];
   const peace = !!balance.vassalPeace;
   for (const e of events) {
+    if (e.key === 'chronicle.surrendered') {
+      // gave up without a fight (rules version 9): no loot, no tribute
+      const won = e.params.by === me;
+      if (!won && e.params.vassal !== me) continue;
+      const p = { ...niceParams(e.params), prestige: balance.prestigePerVassal ?? 30, price: balance.freedomPrice ?? 150 };
+      out.push({
+        won,
+        lines: won
+          ? [t('vassal.gaveUpWonTitle', p), t('vassal.gaveUpWon', p), ...(peace ? [t('vassal.wonPeace', p)] : []), t('vassal.gaveUpFreedom', p)]
+          : [t('vassal.gaveUpLostTitle', p), t('vassal.gaveUpLost', p), ...(peace ? [t('vassal.lostPeace', p)] : []), t('vassal.lostFreedom', p)],
+      });
+      continue;
+    }
     if (e.key !== 'chronicle.castleCaptured') continue;
     const won = e.params.by === me;
     if (!won && e.params.vassal !== me) continue;

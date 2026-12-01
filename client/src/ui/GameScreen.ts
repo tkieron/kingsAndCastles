@@ -5,6 +5,7 @@ import { MapCanvas, type Overlay } from '../game/MapCanvas';
 import {
   attackSupport, attackTerrain, buildOptions, buildingCost, distance, goldCost, improvementAt, key, nearestVillageSpot, neighbours, payback, reachable, samePos,
   ordersAllowed, terrainAt, territory, unitRule, villageSpot,
+  surrenderAsk,
 } from '../game/rules';
 import { addToMove, advise, countedOrders, kindOf, KINDS, moveOf, saving, type Kind, type Step } from '../game/advisor';
 import { inkOn } from '../game/sprites';
@@ -924,7 +925,8 @@ export class GameScreen {
         h('span', { class: 'small' }, word(st.castle ? 'w.castle' : 'w.village'), ` · ${st.families}/${st.capacity} `, word('w.families'))));
     if (st.owner !== me.id) {
       const owner = s.kingdoms.find((k) => k.id === st.owner);
-      const note = owner?.overlord === me.id ? 'sel.vassalPlace' : me.overlord === st.owner ? 'sel.overlordPlace' : 'sel.notYours';
+      const note = owner?.overlord === me.id ? (owner.surrendered ? 'sel.surrenderedVassalPlace' : 'sel.vassalPlace')
+        : me.overlord === st.owner ? (me.surrendered ? 'sel.surrenderedOverlordPlace' : 'sel.overlordPlace') : 'sel.notYours';
       parchment.append(h('p', {}, t(note, { name: kingdomName(st.owner) })), this.nothingHere());
       return parchment;
     }
@@ -1232,16 +1234,17 @@ export class GameScreen {
       for (const p of offers) {
         const answer = (o: Order) => (o.order === 'acceptTreaty' || o.order === 'rejectTreaty') && o.from === p.from && o.type === p.type;
         const given = this.draft.find(answer)?.order;
+        const giveUp = p.type === 'SURRENDER';
         box.append(h('div', { class: 'row spread' }, `${kingdomName(p.from)}: `, word(`t.${p.type}`),
           h('span', { class: 'row' },
             h('button', {
               class: `btn small${given === 'acceptTreaty' ? ' chosen' : ''}`, disabled: locked,
               onclick: () => this.setOrder(answer, { order: 'acceptTreaty', from: p.from, type: p.type }),
-            }, t('dip.accept')),
+            }, giveUp ? t('intro.giveUp') : t('dip.accept')),
             h('button', {
               class: `btn small${given === 'rejectTreaty' ? ' chosen' : ''}`, disabled: locked,
               onclick: () => this.setOrder(answer, { order: 'rejectTreaty', from: p.from, type: p.type }),
-            }, t('dip.reject')))));
+            }, giveUp ? t('intro.fight') : t('dip.reject')))));
       }
     }
     if (me.overlord) {
@@ -1262,7 +1265,8 @@ export class GameScreen {
             : h('span', { class: 'dot', style: `background:${k.color}` }),
           h('b', {}, kingdomName(k.id)),
           h('span', { class: 'small' }, k.playerName ? ` ${k.playerName}` : ` ${t(`ctl.${k.controller}`)}`),
-          k.overlord === me.id ? h('span', { class: 'small' }, ' · ', word('w.vassal')) : null,
+          k.overlord === me.id ? h('span', { class: 'small' }, ' · ', word('w.vassal'),
+            k.surrendered ? ` (${t('dip.surrendered')})` : '') : null,
           k.promiseBreaker ? h('span', { class: 'small bad' }, ` · ${t('dip.promiseBreaker')}`) : null));
       const actions = h('div', { class: 'row wrap' });
       for (const type of TREATIES) {
@@ -1284,6 +1288,18 @@ export class GameScreen {
               offered ? undefined : { order: 'proposeTreaty', to: k.id, type }),
           }, `${t('dip.propose')}: ${t(`t.${type}`)}`));
         }
+      }
+      // an army on their land may demand that they give up (rules version 9)
+      const ask = surrenderAsk(s, this.rules, me.id, k.id);
+      if (ask) {
+        const asking = this.draft.some((o) => o.order === 'proposeTreaty' && o.to === k.id && o.type === 'SURRENDER');
+        actions.append(h('button', {
+          class: `btn tiny${asking ? ' chosen' : ''}`, disabled: locked || ask !== 'ok',
+          'data-tip': ask === 'ok' ? t('dip.surrenderHelp', { prestige: this.rules.balance.prestigePerVassal ?? 30 }) : t('dip.surrenderNeedsArmy'),
+          title: ask === 'ok' ? undefined : t('dip.surrenderNeedsArmy'),
+          onclick: () => this.setOrder((o) => o.order === 'proposeTreaty' && o.to === k.id && o.type === 'SURRENDER',
+            asking ? undefined : { order: 'proposeTreaty', to: k.id, type: 'SURRENDER' }),
+        }, `🏳️ ${t('dip.surrender')}`));
       }
       row.append(actions);
       box.append(row);
@@ -1499,6 +1515,18 @@ export class GameScreen {
           })}`))),
         ...offers.map((p) => {
           const given = answerOf(p);
+          if (p.type === 'SURRENDER') {
+            const b = this.rules.balance;
+            return h('div', { class: 'intro-item war' },
+              h('p', {}, `🏳️ ${t('intro.surrender', { from: kingdomName(p.from) })}`),
+              h('p', { class: 'small' }, t('intro.surrenderYes', { price: b.freedomPrice ?? 150 })),
+              h('p', { class: 'small' }, t('intro.surrenderNo', { loot: b.vassalLootPercent ?? 50, tribute: b.vassalTribute ?? 10 })),
+              h('div', { class: 'row wrap' },
+                h('button', { class: `option slim${given === 'acceptTreaty' ? ' chosen' : ''}`, onclick: () => answer(p, true) },
+                  `${given === 'acceptTreaty' ? '✔ ' : ''}${t('intro.giveUp')}`),
+                h('button', { class: `option slim${given === 'rejectTreaty' ? ' chosen' : ''}`, onclick: () => answer(p, false) },
+                  `${given === 'rejectTreaty' ? '✔ ' : ''}${t('intro.fight')}`)));
+          }
           return h('div', { class: 'intro-item' },
             h('p', {}, `🤝 ${t('intro.offer', { from: kingdomName(p.from), type: t(`t.${p.type}`) })}`),
             h('div', { class: 'row wrap' },

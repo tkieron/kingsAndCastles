@@ -12,7 +12,7 @@ public class Balance {
      * The rules a new game is played by. A game saved earlier is replayed from its orders, so it keeps the
      * rules it started with ({@link #forVersion}); change this number whenever a change here alters replays.
      */
-    public static final int VERSION = 8;
+    public static final int VERSION = 9;
 
     /**
      * The numbers a game of this rules version was played with. 0 = before longer games (November 2026),
@@ -21,10 +21,14 @@ public class Balance {
      * 4 = before the 2000 gold economic win and the palace news (December 2026),
      * 5 = before favourite terrain (December 2026),
      * 6 = before the Great King's final (no palace win, palace and conquests count at the end) (December 2026),
-     * 7 = before the stronger vassal (loot from the treasury, peace between overlord and vassal) (December 2026).
+     * 7 = before the stronger vassal (loot from the treasury, peace between overlord and vassal) (December 2026),
+     * 8 = before surrender (an army on an enemy's land may ask it to give up and become a vassal) (December 2026).
      */
     public static Balance forVersion(int version) {
         Balance b = new Balance();
+        if (version < 9) {
+            b.surrender = false;
+        }
         if (version < 8) {
             b.vassalLootPercent = 0;
             b.vassalPeace = false;
@@ -153,6 +157,12 @@ public class Balance {
     /** An overlord and its vassal are at peace: they may not attack each other nor enter each other's settlements. */
     public boolean vassalPeace = true;
     public int freedomPrice = 150;
+    /**
+     * Surrender: a kingdom with a soldier on an enemy's land may ask it to give up (Diplomacy). A kingdom that agrees
+     * becomes a vassal with no loot and no tribute: only the peace between overlord and vassal, the overlord's prestige
+     * for a vassal and a step towards the military win. It may buy freedom like any vassal. false = older games.
+     */
+    public boolean surrender = true;
     public int pactTurns = 5;
     public int breakDelayTurns = 2;
     public int brokenPromiseMarkTurns = 5;

@@ -3,7 +3,8 @@
 export type Controller = 'HUMAN' | 'AI_BEGINNER' | 'AI_ADVANCED' | 'AI_PRO';
 export type TaxRate = 'LOW' | 'MEDIUM' | 'HIGH';
 export type Mood = 'HAPPY' | 'NORMAL' | 'SAD';
-export type TreatyType = 'PACT' | 'TRADE' | 'ALLIANCE';
+/** SURRENDER is only ever an offer: saying yes makes the one who answered a vassal (rules version 9). */
+export type TreatyType = 'PACT' | 'TRADE' | 'ALLIANCE' | 'SURRENDER';
 export type BuildingType =
   | 'FARM' | 'MARKET' | 'GOLD_MINE' | 'INN' | 'TREASURY' | 'BARRACKS' | 'WALLS' | 'BRIDGE' | 'GREAT_PALACE';
 export type Place = 'VILLAGE' | 'CASTLE' | 'SETTLEMENT' | 'HILLS_TILE' | 'RIVER_TILE';
@@ -46,6 +47,8 @@ export interface KingdomView {
   controller: Controller;
   autopilot: boolean;
   overlord?: string;
+  /** A vassal that gave up without a fight: it pays no tribute. */
+  surrendered?: boolean;
   mood: Mood;
   prestige: number;
   palaceDone: boolean;
@@ -121,6 +124,8 @@ export interface GameState {
   report?: ReportView;
   /** Frozen: the clock stands still until someone presses "Carry on". */
   paused?: boolean;
+  /** This game's rules let a kingdom demand surrender (false in games started before rules version 9). */
+  surrender?: boolean;
   /** Who froze it: a kingdom id, "host", or "auto" when everyone had left. */
   pausedBy?: string;
 }

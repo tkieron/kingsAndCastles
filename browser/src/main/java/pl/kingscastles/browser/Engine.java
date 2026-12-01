@@ -113,6 +113,7 @@ public final class Engine {
                 "freedomPrice", b.freedomPrice,
                 "vassalLootPercent", b.vassalLootPercent,
                 "vassalPeace", b.vassalPeace,
+                "surrender", b.surrender,
                 "pactTurns", b.pactTurns,
                 "breakDelayTurns", b.breakDelayTurns,
                 "brokenPromiseMarkTurns", b.brokenPromiseMarkTurns,
@@ -247,7 +248,7 @@ public final class Engine {
         for (Kingdom k : s.kingdoms.values()) {
             boolean mine = k.id.equals(me);
             kingdoms.add(Json.obj("id", k.id, "name", k.name, "color", k.color, "playerName", k.playerName,
-                    "controller", k.controller, "autopilot", k.autopilot, "overlord", k.overlord, "mood", k.mood,
+                    "controller", k.controller, "autopilot", k.autopilot, "overlord", k.overlord, "surrendered", k.surrendered, "mood", k.mood,
                     "prestige", Scoring.prestige(s, k.id), "palaceDone", k.palaceDone, "palacePaid", k.palacePaid,
                     "promiseBreaker", k.brokenPromiseUntil >= s.turn,
                     "gold", mine ? k.gold : null, "food", mine ? k.food : null,
@@ -284,6 +285,7 @@ public final class Engine {
                 "treaties", treaties, "proposals", proposals,
                 "myOrders", me == null ? List.of() : orders(game.ordersOf(me)),
                 "finished", s.finished, "winners", new ArrayList<>(s.winners), "winReason", s.winReason,
+                "surrender", s.balance.surrender,
                 "report", lastReport == null ? null : report(lastReport, me)));
     }
 

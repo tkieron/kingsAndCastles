@@ -1,6 +1,7 @@
 package pl.kingscastles.engine.order;
 
 import pl.kingscastles.engine.model.BuildingType;
+import pl.kingscastles.engine.model.Enums.TreatyType;
 import pl.kingscastles.engine.model.GameState;
 import pl.kingscastles.engine.model.Kingdom;
 import pl.kingscastles.engine.model.Pos;
@@ -12,6 +13,7 @@ import pl.kingscastles.engine.model.Unit;
 import pl.kingscastles.engine.model.UnitType;
 import pl.kingscastles.engine.order.Order.*;
 import pl.kingscastles.engine.turn.Happiness;
+import pl.kingscastles.engine.turn.Surrender;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -181,11 +183,26 @@ public final class OrderValidator {
                 if (s.kingdom(p.to()) == null || p.to().equals(k.id)) {
                     yield "error.unknownKingdom";
                 }
+                if (p.type() == TreatyType.SURRENDER) {
+                    String why = Surrender.whyNot(s, territory, k.id, p.to());
+                    yield why != null ? why : once.add("surrender:" + p.to()) ? null : "error.duplicate";
+                }
                 yield s.hasTreaty(k.id, p.to(), p.type()) ? "error.treatyExists" : null;
             }
-            case AcceptTreaty a -> s.proposals.stream()
-                    .anyMatch(p -> p.from().equals(a.from()) && p.to().equals(k.id) && p.type() == a.type())
-                    ? null : "error.noSuchProposal";
+            case AcceptTreaty a -> {
+                if (s.proposals.stream()
+                        .noneMatch(p -> p.from().equals(a.from()) && p.to().equals(k.id) && p.type() == a.type())) {
+                    yield "error.noSuchProposal";
+                }
+                if (a.type() != TreatyType.SURRENDER) {
+                    yield null;
+                }
+                // a kingdom can give up to one overlord only
+                if (!Surrender.canGiveUp(s, a.from(), k.id)) {
+                    yield "error.surrenderTooLate";
+                }
+                yield once.add("giveUp") ? null : "error.surrenderOnlyOne";
+            }
             case RejectTreaty r -> s.proposals.stream()
                     .anyMatch(p -> p.from().equals(r.from()) && p.to().equals(k.id) && p.type() == r.type())
                     ? null : "error.noSuchProposal";

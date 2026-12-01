@@ -42,6 +42,16 @@ happiness. Games started under an older rules version keep their own numbers (`B
 `engine/src/test/java/pl/kingscastles/engine/sim/EconomySim.java` plays 30 games of 60 turns and prints where the
 gold came from (run its `main`; `-Dv=2` uses the older numbers, `-Dset=marketIncome=7,...` tries other values).
 
+Surrender (rules version 9, `turn/Surrender.java`): a kingdom with a soldier (not a settler) standing on an enemy's
+land may, as its Diplomacy move, demand that the enemy surrender (`proposeTreaty` with type `SURRENDER`). The enemy must
+be at war with it, and neither of them may be anybody's vassal (so vassals never go round in a circle). It answers next turn like any offer, for free. Saying yes makes it a vassal
+without a fight: no loot and no tribute, only the peace between overlord and vassal; the overlord gets the prestige for
+a vassal and a step towards the military win, but no conquest. The vassal may buy freedom like any vassal, and a castle
+taken later by force turns it into an ordinary vassal that pays. Computer kings ask every third turn when they have
+twice as many soldiers (never instead of an army move), and give up only to a much stronger enemy standing on their land (a beginner to anyone
+stronger, an advanced king to twice as many soldiers, a pro king to three times as many and never when that would hand
+out the military win). A child's kingdom played by the computer while the child is away never gives up. `engine/src/test/java/pl/kingscastles/engine/sim/SurrenderSim.java` counts how often it happens in computer games.
+
 People's happiness is counted in points at the end of every turn (`turn/Happiness.java`): low tax +1, medium 0,
 high −2; +1 for every Market, Inn and Walls (and the finished Great Palace); −1 for every soldier above one per two
 families (settlers do not count); −2 when the food ran out. 3 points or more is happy (prestige bonus), below 0 is
