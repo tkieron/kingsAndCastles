@@ -8,6 +8,7 @@ import {
 } from '../game/rules';
 import { addToMove, advise, countedOrders, kindOf, KINDS, moveOf, saving, type Kind, type Step } from '../game/advisor';
 import { inkOn } from '../game/sprites';
+import { keepInside, placeCard } from '../game/sheetPlace';
 import { greeted, INTRO, markGreeted, TOUR, Tutorial, tutorialSeen } from './Tutorial';
 import { grosikSvg } from './grosik';
 import { avatarSvg, avatarWho } from '../game/avatars';
@@ -65,6 +66,14 @@ export class GameScreen {
   /** The choices for what the child clicked, right next to it on the map (a sheet from the bottom on a phone). */
   private readonly sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-live': 'polite' });
   private readonly mapWrap = h('div', { class: 'map-wrap' });
+  /** The thing the card was last shown for, so a new click places the card afresh. */
+  private sheetFor = '';
+  /** Where the child dragged the card (computer), for the thing it shows now. */
+  private sheetMoved?: { left: number; top: number };
+  /** How far the child pulled the card down (phone), so the map behind it shows. */
+  private sheetDown = 0;
+  /** The card was closed, but the army stays picked with the fields it can reach. */
+  private sheetHidden = false;
   private summary?: HTMLElement;
   /** The card over everything while the game is frozen. */
   private frozen?: HTMLElement;
@@ -322,23 +331,126 @@ export class GameScreen {
     this.quest.classList.add('flash');
   }
 
+  /**
+   * Closes the card. For an army in an Army move the army stays picked: the fields it can walk to stay on
+   * the map and a click on one still gives the order. Closing again (Escape), or a click on the army, lets go.
+   */
   private closeSheet(): void {
+    if (this.planningArmy() && !this.sheetHidden) {
+      this.sheetHidden = true;
+      this.renderSheet();
+      return;
+    }
     this.selection = null;
     this.render();
+  }
+
+  /** The child picked one of their own armies during an Army move, so the map shows where it can go. */
+  private planningArmy(): boolean {
+    const s = this.state;
+    const sel = this.selection;
+    if (!s || sel?.kind !== 'unit' || this.amReady() || this.kind !== 'ARMY') return false;
+    return s.units.some((u) => u.id === sel.id && u.owner === s.me);
+  }
+
+  private selectionKey(): string {
+    const sel = this.selection;
+    if (!sel) return '';
+    return sel.kind === 'tile' ? `tile:${sel.pos.x},${sel.pos.y}` : `${sel.kind}:${sel.id}`;
   }
 
   /** The choices for the selected thing, in a card next to it. */
   private renderSheet(): void {
     const s = this.state;
     this.sheet.replaceChildren();
-    const show = !!s && !!this.me() && !!this.selection && !s.finished;
+    const now = this.selectionKey();
+    if (now !== this.sheetFor) {
+      // something else was clicked: the card finds its own place again and opens
+      this.sheetFor = now;
+      this.sheetMoved = undefined;
+      this.sheetDown = 0;
+      this.sheetHidden = false;
+    }
+    const show = !!s && !!this.me() && !!this.selection && !s.finished && !this.sheetHidden;
     this.sheet.hidden = !show;
     this.mapWrap.classList.toggle('sheet-open', show);
     if (!show) return;
-    this.sheet.append(
-      h('button', { class: 'sheet-close', 'aria-label': t('game.close'), title: t('game.close'), onclick: () => this.closeSheet() }, '✕'),
-      this.selectionView());
+    this.sheet.append(this.sheetHandle(), this.selectionView());
     requestAnimationFrame(() => this.placeSheet());
+  }
+
+  /**
+   * The strip at the top of the card to move it: on a computer drag it anywhere over the map; on a phone pull
+   * it down to see the map behind (a tap folds or unfolds it). Arrow keys move it too.
+   */
+  private sheetHandle(): HTMLElement {
+    const handle = h('div', {
+      class: 'sheet-handle', role: 'button', tabindex: '0', title: t('game.moveCard'), 'aria-label': t('game.moveCard'),
+    }, h('span', { class: 'grip', 'aria-hidden': 'true' }), h('span', { class: 'grip-text' }, t('game.moveCard')));
+    const close = h('button', {
+      class: 'sheet-close', 'aria-label': t('game.close'), title: t('game.close'), onclick: () => this.closeSheet(),
+    }, '✕');
+    // the close button sits on the strip, but is not part of it for dragging or the keyboard
+    const bar = h('div', { class: 'sheet-bar' }, handle, close);
+    let start: { x: number; y: number; left: number; top: number; down: number } | undefined;
+    let moved = false;
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+      start = { x: e.clientX, y: e.clientY, left: this.sheet.offsetLeft, top: this.sheet.offsetTop, down: this.sheetDown };
+      moved = false;
+      this.sheet.classList.add('dragging');
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (!start) return;
+      const dx = e.clientX - start.x;
+      const dy = e.clientY - start.y;
+      if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+      moved = true;
+      if (phone()) this.pullSheet(start.down + dy);
+      else this.dragSheet(start.left + dx, start.top + dy);
+    });
+    const end = () => {
+      if (!start) return;
+      start = undefined;
+      this.sheet.classList.remove('dragging');
+      if (!moved && phone()) this.pullSheet(this.sheetDown > 0 ? 0 : this.sheetFolded());
+    };
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+    handle.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 40 : 12;
+      const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+      if (d) {
+        e.preventDefault();
+        if (phone()) this.pullSheet(this.sheetDown + d[1]);
+        else this.dragSheet(this.sheet.offsetLeft + d[0], this.sheet.offsetTop + d[1]);
+      } else if ((e.key === 'Enter' || e.key === ' ') && phone()) {
+        e.preventDefault();
+        this.pullSheet(this.sheetDown > 0 ? 0 : this.sheetFolded());
+      }
+    });
+    return bar;
+  }
+
+  /** On a computer: the card stays where the child put it, inside the map. */
+  private dragSheet(left: number, top: number): void {
+    this.sheetMoved = keepInside({ left, top }, this.sheet.offsetWidth, this.sheet.offsetHeight,
+      this.mapWrap.clientWidth, this.mapWrap.clientHeight);
+    this.sheet.style.left = `${this.sheetMoved.left}px`;
+    this.sheet.style.top = `${this.sheetMoved.top}px`;
+  }
+
+  /** On a phone: how far down the card can go so that only its strip and close button show. */
+  private sheetFolded(): number {
+    return Math.max(0, this.sheet.offsetHeight - 52);
+  }
+
+  private pullSheet(down: number): void {
+    this.sheetDown = Math.max(0, Math.min(this.sheetFolded(), down));
+    this.sheet.style.transform = this.sheetDown ? `translateY(${this.sheetDown}px)` : '';
+    this.sheet.classList.toggle('folded', this.sheetDown > 0);
   }
 
   /** On a computer the card stands beside the selected field (right of it, or left when there is no room). */
@@ -348,23 +460,40 @@ export class GameScreen {
     if (phone()) {
       this.sheet.style.left = '';
       this.sheet.style.top = '';
+      this.pullSheet(this.sheetDown);
       return;
     }
-    const f = this.map.fieldSize();
-    const border = 4;
-    const x = at.x * f - this.mapBox.scrollLeft + border;
-    const y = at.y * f - this.mapBox.scrollTop + border;
+    this.sheet.style.transform = '';
     const w = this.sheet.offsetWidth;
     const hgt = this.sheet.offsetHeight;
-    const room = this.mapWrap.clientWidth;
-    // beside an army, keep clear of the fields it can walk to
-    const gap = this.selection?.kind === 'unit' ? f * 2 + 14 : 14;
-    let left = x + f + gap;
-    if (left + w > room - 8) left = x - w - gap;
-    left = Math.max(8, Math.min(room - w - 8, left));
-    const top = Math.max(8, Math.min(this.mapWrap.clientHeight - hgt - 8, y - 24));
-    this.sheet.style.left = `${left}px`;
-    this.sheet.style.top = `${top}px`;
+    const roomWidth = this.mapWrap.clientWidth;
+    const roomHeight = this.mapWrap.clientHeight;
+    // the child moved the card: it stays there, also while the map scrolls
+    const pos = this.sheetMoved
+      ? keepInside(this.sheetMoved, w, hgt, roomWidth, roomHeight)
+      : placeCard({
+        at, keepClear: this.keepClear(at), field: this.map.fieldSize(),
+        scrollLeft: this.mapBox.scrollLeft, scrollTop: this.mapBox.scrollTop, border: 4,
+        width: w, height: hgt, roomWidth, roomHeight,
+      });
+    this.sheet.style.left = `${pos.left}px`;
+    this.sheet.style.top = `${pos.top}px`;
+  }
+
+  /** The fields the card must not cover: beside an army, every field it can walk to or attack. */
+  private keepClear(at: Pos): Pos[] {
+    const s = this.state;
+    const sel = this.selection;
+    if (!s || !this.planningArmy() || sel?.kind !== 'unit') return [at];
+    const u = s.units.find((x) => x.id === sel.id);
+    if (!u) return [at];
+    const out: Pos[] = [at];
+    for (const p of reachable(s, u, unitRule(this.rules, u.type).move).values()) if (p.length) out.push(p[p.length - 1]);
+    for (const k of this.attackTargets(u)) {
+      const [x, y] = k.split(',').map(Number);
+      out.push({ x, y });
+    }
+    return out;
   }
 
   /** Solo game: the child is the only human, so "Ready" simply ends the turn. */
@@ -502,7 +631,10 @@ export class GameScreen {
         ? { kind: 'unit', id: unit.id }
         : { kind: 'settlement', id: place.id };
     } else if (unit) {
-      this.selection = sel?.kind === 'unit' && sel.id === unit.id ? null : { kind: 'unit', id: unit.id };
+      const same = sel?.kind === 'unit' && sel.id === unit.id;
+      // a click on the picked army brings its closed card back; with the card open it lets the army go
+      if (same && this.sheetHidden) this.sheetHidden = false;
+      else this.selection = same ? null : { kind: 'unit', id: unit.id };
     } else {
       this.selection = { kind: 'tile', pos: p };
     }
@@ -516,6 +648,11 @@ export class GameScreen {
   // ------------------------------------------------------------------ drawing
 
   private render(): void {
+    // a closed army card only keeps the army picked while its Army move can still be planned
+    if (this.sheetHidden && !this.planningArmy()) {
+      this.selection = null;
+      this.sheetHidden = false;
+    }
     this.steps = this.state && this.me() ? advise(this.state, this.rules) : [];
     this.renderHeader();
     this.renderMap();

@@ -332,6 +332,7 @@ export const en = {
 
   'game.endTurn': 'End turn ▶',
   'game.waiting': 'You are done! Waiting for the others… You can still change your mind.',
+  'game.moveCard': 'Move this card',
   'game.close': 'Close',
   'sel.nothingHere': 'There is nothing to do here.',
   'sel.whatNow': 'What can I do? Show me',

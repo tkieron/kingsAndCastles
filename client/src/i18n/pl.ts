@@ -321,6 +321,7 @@ export const pl: Record<Key, string> = {
 
   'game.endTurn': 'Zakończ turę ▶',
   'game.waiting': 'Gotowe! Czekamy na pozostałych… Możesz jeszcze zmienić zdanie.',
+  'game.moveCard': 'Przesuń okienko',
   'game.close': 'Zamknij',
   'sel.nothingHere': 'Tutaj nic nie zrobisz.',
   'sel.whatNow': 'Co mogę zrobić? Pokaż mi',
