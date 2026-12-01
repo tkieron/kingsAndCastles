@@ -154,6 +154,14 @@ and the child's own Ledger), `ready`, `problems`, `ordersOk` and `error`. Detail
 on phones and computers. All pixel art is drawn in code (`client/src/game/sprites.ts`), so there are no image files
 except the app icon, which `scripts/make-icons.mjs` draws during the build.
 
+The map is 3D by default (`client/src/game/map3d/`, WebGL with [three.js](https://threejs.org), MIT licence): land
+with hills, mountains and water, sunlight and shadows, castles, villages and armies as small models built in code
+from simple shapes (no model or image files). It can be dragged, zoomed (wheel, pinch or the buttons) and turned a
+quarter round; clicks become fields, so the game logic is the same as on the flat map. Borders, the grid, the
+fields an army can reach and the planned moves are painted onto the ground. The 3D code is loaded only when it is
+used. Where the computer has no graphics card (software WebGL, as in test browsers) the flat pixel map is shown;
+`localStorage['kc.map3d'] = 'force'` turns 3D on there anyway, and the **2D** / **3D** button switches by hand.
+
 The first screen asks what to do: **New game** or **Join a game** (a link with `?room=123456` opens Join with the
 code filled in; a saved seat still offers to go back to that game). On New game the host picks how many children
 play (1 to 7); the computer plays the other kingdoms, by default one Advanced, one Pro and the rest Beginners, and the

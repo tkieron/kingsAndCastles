@@ -2,6 +2,7 @@ import type { Link, ServerMessage } from '../api';
 import { append, h, word } from '../dom';
 import { hasKey, t, type Key } from '../i18n';
 import { MapCanvas, type Overlay } from '../game/MapCanvas';
+import type { Map3D } from '../game/map3d/Map3D';
 import {
   attackBlock, attackSupport, attackTerrain, castleStillProtected, buildOptions, buildingCost, distance, goldCost, improvementAt, key, nearestVillageSpot, neighbours, payback, reachable, samePos,
   ordersAllowed, terrainAt, territory, unitRule, villageSpot,
@@ -41,6 +42,10 @@ export class GameScreen {
   private readonly panel = h('aside', { class: 'panel' });
   private readonly mapBox = h('div', { class: 'map-scroll' });
   private readonly map: MapCanvas;
+  /** The 3D map (the default where the browser can draw 3D); the flat map stays for the rest and as a choice. */
+  private map3d?: Map3D;
+  private want3d = map3dChosen();
+  private readonly zoomBox = h('div', { class: 'zoom' });
   private state?: GameState;
   private draft: Order[] = [];
   private problems: Problem[] = [];
@@ -93,10 +98,8 @@ export class GameScreen {
   constructor(private readonly rules: Rules, private readonly conn: Link, private readonly onLeave: () => void) {
     this.map = new MapCanvas((p) => this.clickMap(p));
     this.mapBox.append(this.map.canvas);
-    const zoom = h('div', { class: 'zoom' },
-      h('button', { class: 'btn small', 'aria-label': t('game.zoomOut'), title: t('game.zoomOut'), onclick: () => this.zoom(-11) }, '−'),
-      h('button', { class: 'btn small', 'aria-label': t('game.zoomIn'), title: t('game.zoomIn'), onclick: () => this.zoom(11) }, '+'));
-    this.mapWrap.append(this.mapBox, zoom, this.sheet);
+    this.mapWrap.append(this.mapBox, this.zoomBox, this.sheet);
+    this.renderZoom();
     this.board.append(this.quest, this.mapWrap, this.phases());
     this.mapBox.addEventListener('scroll', () => this.placeSheet(), { passive: true });
     window.addEventListener('keydown', this.onKey);
@@ -104,6 +107,53 @@ export class GameScreen {
     this.map.setFieldSize(33);
     this.resizer.observe(this.mapBox);
     this.ticker = window.setInterval(() => this.tick(), 500);
+    if (this.want3d) void this.show3d(true);
+  }
+
+  /** The buttons over the map: smaller, bigger, and with the 3D map also turning it and going back to the flat map. */
+  private renderZoom(): void {
+    const btn = (label: Key, text: string, onclick: () => void, extra = '') =>
+      h('button', { class: `btn small ${extra}`.trim(), 'aria-label': t(label), title: t(label), onclick }, text);
+    const three = !!this.map3d;
+    this.zoomBox.replaceChildren(
+      ...(three ? [btn('game.rotateLeft', '⟲', () => this.map3d?.rotate(-1)), btn('game.rotateRight', '⟳', () => this.map3d?.rotate(1))] : []),
+      btn('game.zoomOut', '−', () => this.zoom(-11)),
+      btn('game.zoomIn', '+', () => this.zoom(11)),
+      ...(three || webgl() ? [btn(three ? 'game.map2d' : 'game.map3d', three ? '2D' : '3D', () => void this.show3d(!three, true), 'map-mode')] : []),
+    );
+  }
+
+  /** Switches between the 3D map and the flat one; the 3D code is loaded only when it is first needed. */
+  private async show3d(on: boolean, remember = false): Promise<void> {
+    if (on && !webgl()) on = false;
+    this.want3d = on;
+    if (remember) {
+      try {
+        localStorage.setItem('kc.map3d', on ? '1' : '0');
+      } catch { /* private window */ }
+    }
+    if (on && !this.map3d) {
+      try {
+        const { Map3D } = await import('../game/map3d/Map3D');
+        if (!this.want3d || this.map3d) return;
+        this.map3d = new Map3D((p) => this.clickMap(p), () => this.placeSheet());
+      } catch {
+        this.want3d = false;
+        this.renderZoom();
+        return;
+      }
+      this.mapWrap.insertBefore(this.map3d.el, this.mapBox);
+    } else if (!on && this.map3d) {
+      this.map3d.dispose();
+      this.map3d.el.remove();
+      this.map3d = undefined;
+    }
+    this.mapBox.hidden = !!this.map3d;
+    this.renderZoom();
+    this.renderMap();
+    const at = this.selectedPos();
+    if (at) this.centreOn(at);
+    else this.centreOnCastle();
   }
 
   private readonly onKey = (e: KeyboardEvent) => {
@@ -113,6 +163,7 @@ export class GameScreen {
   destroy(): void {
     window.clearInterval(this.ticker);
     this.resizer.disconnect();
+    this.map3d?.dispose();
     window.removeEventListener('keydown', this.onKey);
     this.tutorial?.close();
     this.summary?.remove();
@@ -279,6 +330,10 @@ export class GameScreen {
   }
 
   private zoom(delta: number): void {
+    if (this.map3d) {
+      this.map3d.zoomBy(Math.sign(delta));
+      return;
+    }
     this.zoomBase = Math.max(22, Math.min(55, this.map.fieldSize() + delta));
     this.fitMap();
   }
@@ -302,6 +357,10 @@ export class GameScreen {
 
   /** Scrolls the map so the field is in view: in the middle, or in the upper part on a phone (the sheet covers the bottom). */
   private centreOn(p: Pos): void {
+    if (this.map3d) {
+      this.map3d.centreOn(p, phone() && this.selection ? 0.3 : 0.5);
+      return;
+    }
     requestAnimationFrame(() => {
       const f = this.map.fieldSize();
       const up = phone() && this.selection ? 0.25 : 0.5;
@@ -475,6 +534,7 @@ export class GameScreen {
         at, keepClear: this.keepClear(at), field: this.map.fieldSize(),
         scrollLeft: this.mapBox.scrollLeft, scrollTop: this.mapBox.scrollTop, border: 4,
         width: w, height: hgt, roomWidth, roomHeight,
+        box: this.map3d ? (p) => this.map3d!.fieldBox(p) : undefined,
       });
     this.sheet.style.left = `${pos.left}px`;
     this.sheet.style.top = `${pos.top}px`;
@@ -851,9 +911,13 @@ export class GameScreen {
     overlay.hint = this.hintPos(this.idea());
     overlay.blink = this.blink;
     // the hinted field, also for automated play-throughs of the guided turns
-    if (overlay.hint) this.map.canvas.dataset.hint = `${overlay.hint.x},${overlay.hint.y}`;
-    else delete this.map.canvas.dataset.hint;
-    this.map.update(s, overlay);
+    for (const c of [this.map.canvas, this.map3d?.canvas]) {
+      if (!c) continue;
+      if (overlay.hint) c.dataset.hint = `${overlay.hint.x},${overlay.hint.y}`;
+      else delete c.dataset.hint;
+    }
+    if (this.map3d) this.map3d.update(s, overlay);
+    else this.map.update(s, overlay);
   }
 
   /** The nine phases of a turn: folded away, for children who want to know why things happened in that order. */
@@ -1848,6 +1912,40 @@ function savePref(key: string, on: boolean): void {
   } catch {
     /* private mode: forgotten on reload */
   }
+}
+
+/** The 3D map unless the child switched to the flat one ("0"). */
+function map3dChosen(): boolean {
+  try {
+    return localStorage.getItem('kc.map3d') !== '0';
+  } catch {
+    return true;
+  }
+}
+
+let canWebgl: boolean | undefined;
+/**
+ * Can this computer draw the 3D map well? Asked once. Without a graphics card (software drawing, as in test
+ * browsers and some old computers) the flat map is used, unless kc.map3d is set to "force".
+ */
+function webgl(): boolean {
+  if (canWebgl === undefined) {
+    try {
+      const c = document.createElement('canvas');
+      const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext | null;
+      const info = gl?.getExtension('WEBGL_debug_renderer_info');
+      const name = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+      let force = false;
+      try {
+        force = localStorage.getItem('kc.map3d') === 'force';
+      } catch { /* private window */ }
+      canWebgl = !!gl && (force || !/swiftshader|llvmpipe|softpipe|software/i.test(name));
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {
+      canWebgl = false;
+    }
+  }
+  return canWebgl;
 }
 
 function phone(): boolean {

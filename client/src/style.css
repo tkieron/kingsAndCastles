@@ -152,7 +152,12 @@ h2 { font-size: 22px; }
 .map-scroll { flex: 1; overflow: auto; border: 4px solid var(--ink); background: var(--ink); min-height: 200px; }
 .map-canvas { display: block; image-rendering: pixelated; cursor: pointer; }
 .map-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
-.zoom { position: absolute; right: 12px; top: 12px; display: flex; gap: 4px; }
+.zoom { position: absolute; right: 12px; top: 12px; display: flex; gap: 4px; z-index: 2; }
+.zoom .map-mode { font-size: 14px; font-weight: 800; width: auto; padding: 2px 10px; }
+/* the 3D map: a sky behind the land, the same frame as the flat map */
+.map3d { flex: 1; position: relative; min-height: 200px; border: 4px solid var(--ink); background: linear-gradient(#9fc9ee 0%, #d8ebf7 55%, #eef3e2 100%); overflow: hidden; touch-action: none; }
+.map3d-canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.map3d-canvas.dragging { cursor: grabbing; }
 .zoom .btn { font-size: 20px; width: 40px; padding: 2px; }
 .phases { display: flex; flex-direction: column; gap: 4px; }
 .phases summary { cursor: pointer; }
@@ -310,6 +315,7 @@ h2 { font-size: 22px; }
   .game-body { flex-direction: column; }
   .board { padding: 8px; }
   .map-scroll { height: 55vh; flex: none; }
+  .map3d { height: 55vh; flex: none; }
   .quest { flex-wrap: wrap; padding: 8px 10px; gap: 8px; }
   .quest-face svg { width: 36px; height: 36px; }
   .quest-now { font-size: 17px; }
