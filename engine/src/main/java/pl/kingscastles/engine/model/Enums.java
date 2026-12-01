@@ -6,13 +6,7 @@ public final class Enums {
     }
 
     public enum TaxRate {
-        LOW(2), MEDIUM(3), HIGH(4);
-
-        public final int goldPerFamily;
-
-        TaxRate(int goldPerFamily) {
-            this.goldPerFamily = goldPerFamily;
-        }
+        LOW, MEDIUM, HIGH
     }
 
     public enum Mood { HAPPY, NORMAL, SAD }

@@ -1038,7 +1038,7 @@ export class GameScreen {
         h('button', { class: 'btn', disabled: locked, onclick: () => this.setOrder((o) => o.order === 'market', { order: 'market', buyFood: num(amount), sellFood: 0 }) }, t('market.buy')),
         h('button', { class: 'btn', disabled: locked, onclick: () => this.setOrder((o) => o.order === 'market', { order: 'market', buyFood: 0, sellFood: num(amount) }) }, t('market.sell'))),
       h('div', { class: 'label dark' }, word('w.tax')),
-      h('p', { class: 'small' }, t('market.taxHelp')),
+      h('p', { class: 'small' }, t('market.taxHelp', { low: b.taxLow ?? 1, medium: b.taxMedium ?? 2, high: b.taxHigh ?? 3 })),
       h('div', { class: 'row' }, ...TAXES.map((r) => h('button', {
         class: `option slim${tax === r ? ' chosen' : ''}`, disabled: locked, 'data-tip': tipText(`tax.${r}`),
         onclick: () => this.setOrder((o) => o.order === 'setTax', r === me.tax ? undefined : { order: 'setTax', rate: r }),

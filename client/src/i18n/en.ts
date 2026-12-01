@@ -248,7 +248,7 @@ export const en = {
   'market.sell': 'Sell food',
   'market.amount': 'How much?',
   'market.taxTitle': 'Tax',
-  'market.taxHelp': 'More tax = more gold, but less happiness: low +1, medium 0, high −2. It counts at the end of the turn.',
+  'market.taxHelp': 'Every family pays each turn: low {low}, medium {medium}, high {high} gold. More tax means less happiness: low +1, medium 0, high −2. It counts at the end of the turn.',
   'market.loan': 'Take a loan: {gold} gold now, pay back {total}',
   'market.loanLeft': 'You still owe {n} gold.',
   'market.add': 'Add order',
