@@ -10,14 +10,18 @@ public class Balance {
      * The rules a new game is played by. A game saved earlier is replayed from its orders, so it keeps the
      * rules it started with ({@link #forVersion}); change this number whenever a change here alters replays.
      */
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
 
     /**
      * The numbers a game of this rules version was played with. 0 = before longer games (November 2026),
-     * 1 = before happiness points (December 2026).
+     * 1 = before happiness points (December 2026), 2 = before the 2000 gold economic win (December 2026).
      */
     public static Balance forVersion(int version) {
         Balance b = new Balance();
+        if (version < 3) {
+            b.economicWinGold = 900;
+            b.palaceNews = false;
+        }
         if (version < 2) {
             b.happinessPoints = false;
             b.happyTaxHigh = -1;
@@ -127,7 +131,16 @@ public class Balance {
     // great palace and victory
     public int palaceInstallment = 100;
     public int palaceInstallments = 15;
-    public int economicWinGold = 900;
+    /**
+     * Gold a kingdom with a finished Great Palace needs to win before the last turn. 900 was reached around turn 30
+     * of 60 by a computer king that quietly paid for the palace; 2000 leaves the others time to react.
+     */
+    public int economicWinGold = 2000;
+    /**
+     * Everyone hears when a kingdom starts the Great Palace, and every turn how much gold a kingdom with the
+     * finished palace still lacks to win. false = only the finished palace is announced (older games).
+     */
+    public boolean palaceNews = true;
     public int militaryWinKingdoms = 4;
 
     // absent players

@@ -7,6 +7,9 @@ import pl.kingscastles.engine.model.Unit;
 import pl.kingscastles.engine.model.UnitType;
 import pl.kingscastles.engine.order.Order;
 
+import pl.kingscastles.engine.turn.ChronicleEvent;
+import pl.kingscastles.engine.turn.TurnReport;
+
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -114,11 +117,62 @@ class DiplomacyAndVictoryTest {
     }
 
     @Test
-    void palaceAndNineHundredGoldWinTheEconomicWay() {
+    void palaceAndTwoThousandGoldWinTheEconomicWay() {
         TestWorld w = TestWorld.meadow();
-        Kingdom fox = w.kingdom("fox", 900);
+        Kingdom fox = w.kingdom("fox", 2000);
         w.kingdom("owl", 0);
         fox.palaceDone = true;
+        w.endTurn();
+        assertTrue(w.s.finished);
+        assertEquals("economic", w.s.winReason);
+        ChronicleEvent over = w.lastReport.events().stream()
+                .filter(e -> e.key().equals("chronicle.gameOver")).findFirst().orElseThrow();
+        assertEquals(2000, over.params().get("gold"));
+    }
+
+    @Test
+    void nineHundredGoldIsNoLongerEnough() {
+        TestWorld w = TestWorld.meadow();
+        Kingdom fox = w.kingdom("fox", 1500);
+        w.kingdom("owl", 0);
+        fox.palaceDone = true;
+        TurnReport r = w.endTurn();
+        assertFalse(w.s.finished);
+        // everyone hears how close fox is
+        ChronicleEvent near = r.events().stream()
+                .filter(e -> e.key().equals("chronicle.nearEconomicWin")).findFirst().orElseThrow();
+        assertTrue(near.visibleTo().isEmpty(), "visible to all");
+        assertEquals("fox", near.params().get("kingdom"));
+        assertEquals(2000 - fox.gold, near.params().get("missing"));
+        assertEquals(2000, near.params().get("gold"));
+    }
+
+    @Test
+    void noWarningWithoutTheFinishedPalace() {
+        TestWorld w = TestWorld.meadow();
+        w.kingdom("fox", 1900);
+        TurnReport r = w.endTurn();
+        assertTrue(r.events().stream().noneMatch(e -> e.key().equals("chronicle.nearEconomicWin")));
+    }
+
+    @Test
+    void gamesFromBeforeKeepNineHundredGoldAndNoPalaceNews() {
+        Balance old = Balance.forVersion(2);
+        assertEquals(900, old.economicWinGold);
+        assertFalse(old.palaceNews);
+        Balance now = Balance.forVersion(Balance.VERSION);
+        assertEquals(2000, now.economicWinGold);
+        assertTrue(now.palaceNews);
+
+        TestWorld w = TestWorld.meadow();
+        w.s.balance.economicWinGold = old.economicWinGold;
+        w.s.balance.palaceNews = old.palaceNews;
+        Kingdom fox = w.kingdom("fox", 800);
+        w.kingdom("owl", 0);
+        fox.palaceDone = true;
+        TurnReport r = w.endTurn();
+        assertTrue(r.events().stream().noneMatch(e -> e.key().equals("chronicle.nearEconomicWin")));
+        fox.gold = 900;
         w.endTurn();
         assertTrue(w.s.finished);
         assertEquals("economic", w.s.winReason);

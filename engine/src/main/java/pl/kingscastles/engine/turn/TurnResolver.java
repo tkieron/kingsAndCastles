@@ -561,6 +561,9 @@ public final class TurnResolver {
                 k.palaceDone = true;
                 event(BUILD, "chronicle.palaceDone", ALL, "kingdom", k.id);
             } else {
+                if (k.palacePaid == 1 && b.palaceNews) {
+                    event(BUILD, "chronicle.palaceStarted", ALL, "kingdom", k.id, "of", b.palaceInstallments);
+                }
                 event(BUILD, "chronicle.palaceProgress", List.of(k.id), "paid", k.palacePaid, "of", b.palaceInstallments);
             }
             return;
@@ -795,7 +798,16 @@ public final class TurnResolver {
         s.turn++;
         Scoring.checkVictory(s);
         if (s.finished) {
-            event(SAVE, "chronicle.gameOver", ALL, "reason", s.winReason, "winners", String.join(",", s.winners));
+            event(SAVE, "chronicle.gameOver", ALL, "reason", s.winReason, "winners", String.join(",", s.winners),
+                    "gold", b.economicWinGold);
+        } else if (b.palaceNews) {
+            // a kingdom with the finished palace is one step from winning: everyone hears how close it is
+            for (Kingdom k : s.kingdoms.values()) {
+                if (k.palaceDone) {
+                    event(SAVE, "chronicle.nearEconomicWin", ALL, "kingdom", k.id,
+                            "missing", Math.max(0, b.economicWinGold - k.gold), "gold", b.economicWinGold);
+                }
+            }
         }
         Map<String, Integer> prestige = new LinkedHashMap<>();
         for (String k : s.kingdoms.keySet()) {
