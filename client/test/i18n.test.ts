@@ -33,6 +33,13 @@ describe('texts', () => {
     expect(keys.filter((k) => !(k in en) || !(k in pl))).toEqual([]);
   });
 
+  it('tells how much gold every family pays at each tax', () => {
+    setLang('pl');
+    expect(t('market.taxHelp', { low: 1, medium: 2, high: 3 })).toContain('niski 1, średni 2, wysoki 3 złota');
+    setLang('en');
+    expect(t('market.taxHelp', { low: 1, medium: 2, high: 3 })).toContain('low 1, medium 2, high 3 gold');
+  });
+
   it('writes happiness lines in words', () => {
     setLang('pl');
     expect(happinessText({ key: 'happy.tax', points: -2, params: { rate: 'HIGH' } })).toBe('Wysoki podatek');
@@ -79,5 +86,25 @@ describe('texts', () => {
     expect(alone).not.toContain('wsparcie');
     expect(alone).not.toContain('{support}');
     setLang('en');
+  });
+
+  it('in the turn summary says only who fought whom and who won', () => {
+    const fight = (key: string, attackerWins: boolean) => ({
+      phase: 5, key, visibleTo: ['fox', 'owl'],
+      params: {
+        attacker: 'fox', attackerUnit: 'KNIGHT', attackerBase: 5, attackerBonus: 0, attackerDice: 3, attackerTotal: 8,
+        defender: 'owl', defenderUnit: 'ARCHER', defenderBase: 2, defenderBonus: 1, defenderDice: 1, defenderTotal: 4,
+        attackerWins,
+      },
+    });
+    setLang('pl');
+    expect(eventText(fight('chronicle.battle', true), { short: true })).toBe('⚔ Lis (Rycerz) kontra Sowa (Łucznik): wygrywa Lis.');
+    expect(eventText(fight('chronicle.meeting', false), { short: true })).toBe('⚔ Lis (Rycerz) kontra Sowa (Łucznik): wygrywa Sowa.');
+    // no strength, bonus or dice in the short line
+    expect(eventText(fight('chronicle.battle', true), { short: true })).not.toMatch(/kostka|\d/);
+    // the chronicle tab keeps the full story
+    expect(eventText(fight('chronicle.battle', true))).toContain('kostka 3');
+    setLang('en');
+    expect(eventText(fight('chronicle.battle', false), { short: true })).toBe('⚔ Fox (Knight) against Owl (Archer): Owl won.');
   });
 });

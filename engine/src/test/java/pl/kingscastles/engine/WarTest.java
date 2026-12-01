@@ -215,7 +215,7 @@ class WarTest {
     @Test
     void gamesStartedBeforeSupportKeepOneOnOneBattles() {
         TestWorld w = TestWorld.meadow().war();
-        w.s.balance.supportMax = Balance.forVersion(2).supportMax;
+        w.s.balance.supportMax = Balance.forVersion(3).supportMax;
         w.kingdom("fox", 0);
         w.kingdom("owl", 0);
         Unit target = w.unit("owl", UnitType.SPEARMAN, 5, 5);

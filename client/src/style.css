@@ -233,11 +233,22 @@ h2 { font-size: 22px; }
   box-shadow: 0 6px 0 var(--ink), 0 0 0 3px #ffd400; animation: pop 0.15s ease-out;
 }
 .sheet[hidden] { display: none; }
-.sheet .parchment { padding-right: 40px; }
 .sheet-close {
   position: absolute; top: 6px; right: 6px; z-index: 1; width: 32px; height: 32px; padding: 0; font-size: 18px; font-weight: 800;
   background: var(--parch-light); color: var(--parch-ink); border: 2px solid var(--parch-ink); cursor: pointer;
 }
+/* the strip to move the card: drag on a computer, pull down or tap on a phone */
+.sheet-bar { position: sticky; top: 0; z-index: 2; }
+.sheet-handle {
+  display: flex; align-items: center; justify-content: center; gap: 8px; height: 26px; padding: 0 44px 0 8px;
+  background: var(--parch-light); color: var(--parch-muted); border-bottom: 2px solid var(--parch-ink);
+  cursor: grab; touch-action: none; user-select: none; font-size: 12px; font-weight: 700;
+}
+.sheet-handle:focus-visible { outline: 3px solid #ffd400; outline-offset: -3px; }
+.sheet.dragging, .sheet.dragging .sheet-handle { cursor: grabbing; }
+.sheet.dragging { animation: none; opacity: 0.92; }
+.sheet-handle .grip { width: 36px; height: 6px; border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; }
+.sheet-close { top: 0; height: 26px; width: 36px; right: 0; border-width: 0 0 2px 2px; font-size: 16px; }
 .nothing { display: flex; flex-direction: column; gap: 8px; }
 .btn-ready.small-ready { font-size: 18px; padding: 8px; }
 .quest.flash { animation: flash 0.9s ease-out; }
@@ -270,6 +281,11 @@ h2 { font-size: 22px; }
     padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--parch);
   }
   .sheet .parchment { border-width: 0; }
+  .sheet { transition: transform 0.15s ease-out; }
+  .sheet.dragging { transition: none; }
+  .sheet-handle { height: 36px; }
+  .sheet-close { height: 36px; width: 44px; }
+  .sheet.folded { overflow: hidden; }
   .panel { width: auto; border-left: none; border-top: 3px solid var(--ink); }
   .phases { display: none; }
   .chips { justify-content: flex-start; }
