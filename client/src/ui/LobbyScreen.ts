@@ -13,6 +13,8 @@ export class LobbyScreen {
   private lobby?: Lobby;
   private host = false;
   private error = '';
+  /** The host's own "I play too" form: made once, so a new lobby message or an error never wipes what was typed. */
+  private readonly who = identityFields();
 
   constructor(private seat: Seat, private readonly reconnect: (seat: Seat) => void, private readonly onLeave: () => void) {}
 
@@ -36,7 +38,7 @@ export class LobbyScreen {
         ? h('span', { class: s.player ? '' : 'muted' }, s.player ?? t('lobby.free'))
         : h('span', { class: 'muted' }, t(`ctl.${s.controller}`)))));
     const players = l.seats.filter((s) => s.player).length;
-    const who = identityFields();
+    const who = this.who;
     this.root.replaceChildren();
     append(this.root,
       h('h1', {}, t('lobby.title', { code: l.code })),
