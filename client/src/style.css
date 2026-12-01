@@ -267,6 +267,20 @@ h2 { font-size: 22px; }
 .sum-vassal.lost { border-color: #8a5a44; background: #f6e3d6; color: #3b1f12; }
 .sum-vassal-title { font-weight: 800; font-size: 16px; }
 .sum-vassal ul { margin: 4px 0 0; padding-left: 20px; }
+.sum-race { padding: 8px 10px; border: 2px solid #b58900; border-radius: 8px; background: #fffbe6; color: #3b2a00; }
+.race-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.race-title { font-weight: 800; font-size: 16px; }
+.race-me { font-size: 16px; margin: 2px 0 4px; }
+.race-move { font-weight: 800; white-space: nowrap; }
+.race-list { list-style: none; margin: 0; padding: 0; font-size: 15px; }
+.race-list li { display: flex; align-items: center; gap: 6px; padding: 1px 4px; border-radius: 6px; }
+.race-list li.me-row { background: #ffe27a; font-weight: 800; }
+.race-list .race-gap { color: var(--parch-muted); padding-left: 24px; line-height: 1; }
+.race-place { min-width: 22px; text-align: right; }
+.race-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.race-points { min-width: 32px; text-align: right; }
+.race-gain { min-width: 30px; text-align: right; font-size: 13px; }
+.race-hint { margin: 4px 0 0; }
 .sum-money summary { cursor: pointer; font-weight: 700; font-size: 14px; }
 .muted-dark { color: var(--parch-muted); margin: 0; }
 

@@ -12,6 +12,7 @@ import { keepInside, placeCard } from '../game/sheetPlace';
 import { greeted, INTRO, markGreeted, TOUR, Tutorial, tutorialSeen } from './Tutorial';
 import { grosikSvg } from './grosik';
 import { avatarSvg, avatarWho } from '../game/avatars';
+import { placeOf, race, standings } from '../game/standings';
 import { clock, eventText, happinessText, kingdomName, ledgerText, niceParams, PALACE_NEWS, palaceMark, orderText, placeName, playerLabel, season, setRealms, vassalNews } from '../game/text';
 import type {
   BuildingType, ChronicleEvent, GameState, KingdomView, Order, Pos, ProposalView, Problem, Rules, SettlementView, TaxRate, TreatyType,
@@ -153,6 +154,8 @@ export class GameScreen {
         const before = this.state?.turn;
         const was = this.me();
         const old = was ? { gold: was.gold ?? 0, food: was.food ?? 0 } : undefined;
+        // everyone's prestige before the turn, so the new-turn card can say who climbed and who fell
+        const prestigeBefore = this.state ? Object.fromEntries(this.state.kingdoms.map((k) => [k.id, k.prestige])) : undefined;
         this.host = !!m.host;
         this.state = m.state;
         setRealms(m.state.kingdoms);
@@ -169,7 +172,7 @@ export class GameScreen {
             this.intro?.remove();
             this.intro = undefined;
             this.backToMap();
-            if (old && this.me()) this.showSummary(old);
+            if (old && this.me()) this.showSummary(old, prestigeBefore);
           }
         }
         if (before === undefined) this.fitMap();
@@ -753,7 +756,7 @@ export class GameScreen {
     if (!this.barOpen) {
       // one slim row: the turn, the clock, and the child's own gold, food, mood and place
       const me = this.me();
-      const ranking = [...s.kingdoms].sort((a, c) => c.prestige - a.prestige);
+      const all = s.kingdoms.map((k) => k.prestige);
       this.header.append(
         h('div', { class: 'logo' }, castleIcon()),
         h('span', { class: 'mini', title: t('game.turnOf', { season: season(s.turn), turn: s.turn, max: s.maxTurns }) },
@@ -767,7 +770,7 @@ export class GameScreen {
           h('span', { class: 'mini', title: t('w.food') }, '🍖 ', h('b', {}, String(me.food ?? 0))),
           h('span', { class: 'mini', title: `${t('w.mood')}: ${t(`mood.${me.mood}`)}` }, moodFace(me.mood),
             me.happiness !== undefined ? h('b', {}, ` ${signed(me.happiness)}`) : null),
-          h('span', { class: 'mini', title: t('goal.title') }, '🏆 ', h('b', {}, `${ranking.findIndex((k) => k.id === me.id) + 1}/${s.kingdoms.length}`)),
+          h('span', { class: 'mini', title: t('goal.title') }, '🏆 ', h('b', {}, `${placeOf(me.prestige, all)}/${s.kingdoms.length}`)),
         ] : []),
         h('span', { class: 'spacer' }),
         ...(this.online ? [] : [h('div', { class: 'offline' }, t('game.offline'))]),
@@ -1598,7 +1601,7 @@ export class GameScreen {
     const me = this.me()!;
     const b = this.rules.balance;
     const ranking = [...s.kingdoms].sort((a, c) => c.prestige - a.prestige);
-    const rank = ranking.findIndex((k) => k.id === me.id) + 1;
+    const rank = placeOf(me.prestige, ranking.map((k) => k.prestige));
     const left = Math.max(0, s.maxTurns - s.turn + 1);
     return h('details', { class: 'goal' },
       h('summary', {},
@@ -1615,7 +1618,7 @@ export class GameScreen {
   }
 
   /** After a turn: gold and food before and after, where the gold went, and what happened to the child's kingdom. */
-  private showSummary(old: { gold: number; food: number }): void {
+  private showSummary(old: { gold: number; food: number }, prestigeBefore?: Record<string, number>): void {
     const s = this.state!;
     const me = this.me()!;
     const r = s.report;
@@ -1648,6 +1651,7 @@ export class GameScreen {
     this.summary = h('div', { class: 'tut dim', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('sum.title', { n: r?.turn ?? s.turn - 1 }) },
       h('div', { class: 'tut-card middle summary' },
         h('div', { class: 'title' }, t('sum.title', { n: r?.turn ?? s.turn - 1 })),
+        this.raceView(me.id, prestigeBefore),
         change('w.gold', old.gold, me.gold ?? 0),
         change('w.food', old.food, me.food ?? 0),
         r && r.ledger.length ? h('details', { class: 'sum-money' }, h('summary', {}, t('sum.money')),
@@ -1666,6 +1670,45 @@ export class GameScreen {
     document.body.append(this.summary);
     window.addEventListener('keydown', onKey);
     next.focus();
+  }
+
+  /**
+   * The race for the crown on the new-turn card: the child's place, what changed since the last turn, the first
+   * three kingdoms (and the child's own row when further down), and how much prestige the next place up needs.
+   */
+  private raceView(me: string, before?: Record<string, number>): HTMLElement | null {
+    const s = this.state!;
+    const all = standings(s.kingdoms, before);
+    const view = race(all, me);
+    if (!view) return null;
+    const byId = new Map(s.kingdoms.map((k) => [k.id, k]));
+    const left = Math.max(0, s.maxTurns - s.turn + 1);
+    const moved = view.me.moved ?? 0;
+    const row = (st: typeof view.me) => {
+      const k = byId.get(st.id)!;
+      const mine = st.id === me;
+      return h('li', { class: mine ? 'me-row' : '' },
+        h('span', { class: 'race-place' }, `${st.rank}.`),
+        h('span', { class: 'dot', style: `background:${k.color}` }),
+        h('span', { class: 'race-name' }, kingdomName(k.id), mine ? ` (${t('race.you')})` : '', palaceMark(k, this.rules.balance.palaceInstallments)),
+        h('b', { class: 'race-points' }, String(st.prestige)),
+        h('span', { class: `race-gain ${(st.gain ?? 0) > 0 ? 'good-dark' : (st.gain ?? 0) < 0 ? 'bad' : 'muted-dark'}` },
+          st.gain === undefined ? '' : signed(st.gain)));
+    };
+    const hint = view.me.rank === 1
+      ? (view.tie ? t('race.tieFirst') : view.lead > 0 ? t('race.lead', { n: view.lead }) : '')
+      : t('race.toNext', { n: view.toNext });
+    return h('div', { class: 'sum-race', role: 'group', 'aria-label': t('race.title') },
+      h('div', { class: 'race-head' },
+        h('span', { class: 'race-title' }, `🏆 ${t('race.title')}`),
+        h('span', { class: 'small muted-dark' }, t('race.left', { left }))),
+      h('div', { class: 'race-me' },
+        h('b', {}, t('race.place', { rank: view.me.rank, all: s.kingdoms.length })),
+        moved > 0 ? h('span', { class: 'race-move good-dark' }, ` ▲ ${t('race.up', { n: moved })}`) : null,
+        moved < 0 ? h('span', { class: 'race-move bad' }, ` ▼ ${t('race.down', { n: -moved })}`) : null),
+      h('ol', { class: 'race-list' }, ...view.rows.slice(0, view.gap ? -1 : undefined).map(row),
+        ...(view.gap ? [h('li', { class: 'race-gap', 'aria-hidden': 'true' }, '…'), row(view.me)] : [])),
+      hint ? h('p', { class: 'small race-hint' }, hint) : null);
   }
 
   /** While the game is frozen: a card over everything that says who froze it, with the button to carry on. */
