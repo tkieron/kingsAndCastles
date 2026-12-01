@@ -29,6 +29,17 @@ A turn is resolved in fixed phases, so the result never depends on who clicked f
 
 All economic numbers are in `Balance.java`.
 
+When an attack cannot happen, the game says why. No attacks in the opening peace (`peaceTurns`), against a pact
+or alliance partner, or between overlord and vassal; an empty castle cannot be taken until `castleProtectedUntilTurn`
+(a guard in it can still be beaten, but the army stays out). The map does not offer such a town as a target, the
+army's card and the town's card give the reason, and the Chronicle says "at peace" or "castles are protected"
+instead of "nobody was there".
+
+A game has exactly one winner (`turn/Scoring.java`): whoever first rules four kingdoms, or else the most prestige
+after the last turn. Allies do not share the win. A tie in prestige goes to more gold, then more settlements, then
+the earlier seat, and the end screen says it was a tie. Rooms replay their orders on load, so older games get one
+winner too.
+
 A battle (`turn/Combat.java`): attack + 2 when strong against the defender (+6 for a Ram against walls) + support +
 dice 1–6, against defense + 1 on forest or hills + 3 behind walls + dice 1–6; a tie goes to the defender. Support
 (rules version 4): every other fighting army of the attacker standing next to the defender adds +1, at most +2.

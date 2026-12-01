@@ -3,7 +3,7 @@ import { append, h, word } from '../dom';
 import { hasKey, t, type Key } from '../i18n';
 import { MapCanvas, type Overlay } from '../game/MapCanvas';
 import {
-  attackSupport, attackTerrain, buildOptions, buildingCost, distance, goldCost, improvementAt, key, nearestVillageSpot, neighbours, payback, reachable, samePos,
+  attackBlock, attackSupport, attackTerrain, castleStillProtected, buildOptions, buildingCost, distance, goldCost, improvementAt, key, nearestVillageSpot, neighbours, payback, reachable, samePos,
   ordersAllowed, terrainAt, territory, unitRule, villageSpot,
 } from '../game/rules';
 import { addToMove, advise, countedOrders, kindOf, KINDS, moveOf, saving, type Kind, type Step } from '../game/advisor';
@@ -13,7 +13,7 @@ import { greeted, INTRO, markGreeted, TOUR, Tutorial, tutorialSeen } from './Tut
 import { grosikSvg } from './grosik';
 import { avatarSvg, avatarWho } from '../game/avatars';
 import { placeOf, race, standings } from '../game/standings';
-import { clock, eventText, happinessText, kingdomName, ledgerText, PALACE_NEWS, palaceMark, orderText, placeName, playerLabel, season, setRealms, vassalNews } from '../game/text';
+import { clock, eventText, happinessText, kingdomName, ledgerText, niceParams, PALACE_NEWS, palaceMark, orderText, placeName, playerLabel, season, setRealms, vassalNews } from '../game/text';
 import type {
   BuildingType, ChronicleEvent, GameState, KingdomView, Order, Pos, ProposalView, Problem, Rules, SettlementView, TaxRate, TreatyType,
   UnitType, UnitView,
@@ -240,23 +240,6 @@ export class GameScreen {
 
   private settlementAt(p: Pos): SettlementView | undefined {
     return this.state?.settlements.find((s) => samePos(s.pos, p));
-  }
-
-  /** Overlord and vassal are at peace (rules version 8): no attacks between them. */
-  private vassalPeace(other: string): boolean {
-    if (!this.rules.balance.vassalPeace) return false;
-    const me = this.me();
-    const them = this.state?.kingdoms.find((k) => k.id === other);
-    return !!me && (me.overlord === other || them?.overlord === me.id);
-  }
-
-  private allies(): Set<string> {
-    const me = this.state?.me;
-    const out = new Set<string>();
-    for (const tr of this.state?.treaties ?? []) {
-      if (tr.type === 'ALLIANCE' && (tr.a === me || tr.b === me)) out.add(tr.a === me ? tr.b : tr.a);
-    }
-    return out;
   }
 
   /**
@@ -610,18 +593,66 @@ export class GameScreen {
   }
 
   private attackTargets(u: UnitView): Set<string> {
-    const s = this.state!;
-    const friends = this.allies();
-    const from = this.unitEnd(u);
     const out = new Set<string>();
     if (u.type === 'SETTLER') return out;
-    for (const p of neighbours(from, s.map)) {
-      const enemy = this.unitAt(p);
-      const place = this.settlementAt(p);
-      const foe = (owner?: string) => !!owner && owner !== s.me && !friends.has(owner) && !this.vassalPeace(owner);
-      if ((enemy && foe(enemy.owner)) || (!enemy && place && foe(place.owner))) out.add(key(p));
+    for (const p of this.foreignNeighbours(u)) {
+      if (!attackBlock(this.rules, this.state!, p)) out.add(key(p));
     }
     return out;
+  }
+
+  /** On a foreign army's or settlement's card: why it cannot be attacked now (the vassal card says so already). */
+  private whyNoAttack(p: Pos): HTMLElement | null {
+    const block = attackBlock(this.rules, this.state!, p);
+    if (block && block.key !== 'why.vassal') return h('p', { class: 'small why-no-attack' }, t('sel.noAttackNow', { why: t(block.key, niceParams(block.params)) }));
+    const place = this.settlementAt(p);
+    if (!block && place && castleStillProtected(this.rules, this.state!, p)) {
+      return h('p', { class: 'small why-no-attack' }, t('sel.guardOnly', { what: placeName(place.name), lastTurn: this.rules.balance.castleProtectedUntilTurn }));
+    }
+    return null;
+  }
+
+  /**
+   * A field an army may be sent to: no army stands there, and it is not someone's settlement the army may not
+   * take now (a protected castle, a town at peace; an ally's town is fine). Walking there would only stop the army at the gate, so a
+   * click on such a town shows its card with the reason instead.
+   */
+  private mayWalkTo(p: Pos): boolean {
+    if (this.unitAt(p)) return false;
+    const place = this.settlementAt(p);
+    if (!place || place.owner === this.state!.me) return true;
+    // an ally's town lets the army in (TurnResolver.mayEnter)
+    const block = attackBlock(this.rules, this.state!, p);
+    return !block || block.key === 'why.ally';
+  }
+
+  /** Fields next to where the army ends its walk with someone else's army or settlement on them. */
+  private foreignNeighbours(u: UnitView): Pos[] {
+    const s = this.state!;
+    return neighbours(this.unitEnd(u), s.map).filter((p) => {
+      const owner = this.unitAt(p)?.owner ?? this.settlementAt(p)?.owner;
+      return !!owner && owner !== s.me;
+    });
+  }
+
+  /**
+   * Under an army's card: the neighbours it may not attack this turn, each with the reason (castles protected,
+   * the opening peace, a pact...), so a child standing next to an enemy town knows why nothing lights up.
+   */
+  private attackNotes(u: UnitView): HTMLElement | null {
+    const s = this.state!;
+    const lines: HTMLElement[] = [];
+    for (const p of this.foreignNeighbours(u)) {
+      const block = attackBlock(this.rules, s, p);
+      const place = this.settlementAt(p);
+      const what = place ? placeName(place.name) : t(`u.${this.unitAt(p)!.type}`);
+      if (block) {
+        lines.push(h('li', {}, t('sel.cannotAttack', { what, why: t(block.key, niceParams(block.params)) })));
+      } else if (place && castleStillProtected(this.rules, s, p)) {
+        lines.push(h('li', {}, t('sel.guardOnly', { what, lastTurn: this.rules.balance.castleProtectedUntilTurn })));
+      }
+    }
+    return lines.length ? h('ul', { class: 'small attack-notes' }, ...lines) : null;
   }
 
   // ------------------------------------------------------------------ map clicks
@@ -640,7 +671,7 @@ export class GameScreen {
           return;
         }
         const path = paths.get(key(p));
-        if (path && !this.unitAt(p)) {
+        if (path && this.mayWalkTo(p)) {
           this.setOrder((o) => (o.order === 'move' || o.order === 'attack') && o.unitId === u.id, { order: 'move', unitId: u.id, path });
           return;
         }
@@ -801,7 +832,7 @@ export class GameScreen {
           const paths = reachable(s, u, unitRule(this.rules, u.type).move);
           overlay.reach = new Set([...paths.keys()].filter((k) => {
             const [x, y] = k.split(',').map(Number);
-            return !this.unitAt({ x, y });
+            return this.mayWalkTo({ x, y });
           }));
           overlay.targets = this.attackTargets(u);
         }
@@ -928,7 +959,10 @@ export class GameScreen {
     if (st.owner !== me.id) {
       const owner = s.kingdoms.find((k) => k.id === st.owner);
       const note = owner?.overlord === me.id ? 'sel.vassalPlace' : me.overlord === st.owner ? 'sel.overlordPlace' : 'sel.notYours';
-      parchment.append(h('p', {}, t(note, { name: kingdomName(st.owner) })), this.nothingHere());
+      parchment.append(h('p', {}, t(note, { name: kingdomName(st.owner) })));
+      const why = this.whyNoAttack(st.pos);
+      if (why) parchment.append(why);
+      parchment.append(this.nothingHere());
       return parchment;
     }
     const step = this.idea();
@@ -1062,6 +1096,8 @@ export class GameScreen {
       box.append(h('div', { class: 'small' }, t(`ut.${u.type}` as Key)));
     }
     if (u.owner !== s.me) {
+      const why = this.whyNoAttack(u.pos);
+      if (why) box.append(why);
       box.append(this.nothingHere());
       return box;
     }
@@ -1075,7 +1111,11 @@ export class GameScreen {
       box.append(h('p', { class: 'suggested-text' }, `★ ${t('adv.clickDest')}`));
     }
     box.append(h('p', { class: 'small' }, t('sel.moveHint')));
-    if (u.type !== 'SETTLER') box.append(h('p', { class: 'small' }, t('sel.attackHint')));
+    if (u.type !== 'SETTLER') {
+      box.append(h('p', { class: 'small' }, t('sel.attackHint')));
+      const notes = this.attackNotes(u);
+      if (notes) box.append(notes);
+    }
     const planned = this.draft.some((o) => (o.order === 'move' || o.order === 'attack') && o.unitId === u.id);
     if (planned) {
       box.append(h('button', {

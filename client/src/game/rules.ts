@@ -234,3 +234,40 @@ export function attackSupport(rules: Rules, state: GameState, draft: Order[], at
     .filter((p) => Math.max(Math.abs(p.x - target.x), Math.abs(p.y - target.y)) === 1).length;
   return Math.min(max, helpers * per);
 }
+
+/** Why an army may not attack a field now: a translation key and its parameters. */
+export interface AttackBlock { key: 'why.openingPeace' | 'why.pact' | 'why.ally' | 'why.vassal' | 'why.castleProtected'; params: Record<string, unknown> }
+
+/**
+ * Why my army may not attack what stands on `target` this turn, or undefined when it may (the engine's
+ * GameState.atPeace and TurnResolver.mayEnter). No attack in the opening peace, against a pact or alliance
+ * partner, or between overlord and vassal; an empty castle cannot be taken while castles are protected
+ * (a guard standing in it can still be beaten). Nothing foreign there is not a block: it is not a target at all.
+ */
+export function attackBlock(rules: Rules, state: GameState, target: Pos): AttackBlock | undefined {
+  const me = state.me;
+  const enemy = state.units.find((u) => samePos(u.pos, target));
+  const place = state.settlements.find((s) => samePos(s.pos, target));
+  const owner = enemy?.owner ?? place?.owner;
+  if (!me || !owner || owner === me) return undefined;
+  const b = rules.balance;
+  const turn = state.turn;
+  const treaty = (type: string) => state.treaties.some((tr) => tr.type === type
+    && ((tr.a === me && tr.b === owner) || (tr.b === me && tr.a === owner)) && turn <= tr.endsAfterTurn);
+  if (treaty('ALLIANCE')) return { key: 'why.ally', params: { kingdom: owner } };
+  const mine = state.kingdoms.find((k) => k.id === me);
+  const theirs = state.kingdoms.find((k) => k.id === owner);
+  if (b.vassalPeace && (mine?.overlord === owner || theirs?.overlord === me)) return { key: 'why.vassal', params: { kingdom: owner } };
+  if (turn <= (b.peaceTurns ?? 0)) return { key: 'why.openingPeace', params: { lastTurn: b.peaceTurns } };
+  if (treaty('PACT')) return { key: 'why.pact', params: { kingdom: owner } };
+  if (!enemy && place?.castle && turn <= (b.castleProtectedUntilTurn ?? 0)) {
+    return { key: 'why.castleProtected', params: { lastTurn: b.castleProtectedUntilTurn } };
+  }
+  return undefined;
+}
+
+/** A guard can be beaten, but its castle is still protected: the army will not walk in this turn. */
+export function castleStillProtected(rules: Rules, state: GameState, target: Pos): boolean {
+  const place = state.settlements.find((s) => samePos(s.pos, target));
+  return !!place?.castle && place.owner !== state.me && state.turn <= (rules.balance.castleProtectedUntilTurn ?? 0);
+}

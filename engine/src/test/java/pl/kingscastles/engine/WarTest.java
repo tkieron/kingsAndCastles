@@ -341,6 +341,59 @@ class WarTest {
     }
 
     @Test
+    void anEmptyProtectedCastleSaysWhyInsteadOfNobodyWasThere() {
+        TestWorld w = TestWorld.meadow();
+        w.s.balance.peaceTurns = 0;
+        w.s.balance.castleProtectedUntilTurn = 9;
+        w.kingdom("fox", 100);
+        w.kingdom("owl", 100);
+        Settlement castle = w.castle("owl", 6, 6);
+        Unit knight = w.unit("fox", UnitType.KNIGHT, 5, 6);
+        w.order("fox", new Order.Attack(knight.id, castle.pos));
+        var report = w.endTurn();
+        assertEquals(p(5, 6), knight.pos);
+        assertEquals("owl", castle.owner);
+        var news = report.events().stream().filter(e -> e.key().equals("chronicle.attackCastleProtected"))
+                .findFirst().orElseThrow();
+        assertEquals(List.of("fox"), news.visibleTo());
+        assertEquals(9, news.params().get("lastTurn"));
+        assertTrue(report.events().stream().noneMatch(e -> e.key().equals("chronicle.attackNothing")));
+    }
+
+    @Test
+    void beatingTheGuardOfAProtectedCastleAlsoSaysWhyTheArmyStaysOut() {
+        TestWorld w = TestWorld.meadow();
+        w.s.balance.peaceTurns = 0;
+        w.s.balance.castleProtectedUntilTurn = 9;
+        w.kingdom("fox", 100);
+        w.kingdom("owl", 100);
+        Settlement castle = w.castle("owl", 6, 6);
+        // a knight against a settler: the attacker always wins
+        Unit knight = w.unit("fox", UnitType.KNIGHT, 5, 6);
+        w.unit("owl", UnitType.SETTLER, 6, 6);
+        w.order("fox", new Order.Attack(knight.id, castle.pos));
+        var report = w.endTurn();
+        assertEquals(p(5, 6), knight.pos, "the castle is protected: the army stays out");
+        assertTrue(report.events().stream().anyMatch(e -> e.key().equals("chronicle.attackCastleProtected")));
+    }
+
+    @Test
+    void attackingASettlementInTheOpeningPeaceSaysItIsPeace() {
+        TestWorld w = TestWorld.meadow();
+        w.s.balance.peaceTurns = 5;
+        w.kingdom("fox", 100);
+        w.kingdom("owl", 100);
+        Settlement village = w.village("owl", 6, 6);
+        Unit knight = w.unit("fox", UnitType.KNIGHT, 5, 6);
+        w.order("fox", new Order.Attack(knight.id, village.pos));
+        var report = w.endTurn();
+        assertEquals("owl", village.owner);
+        assertTrue(report.events().stream().anyMatch(e -> e.key().equals("chronicle.attackAtPeace")
+                && "owl".equals(e.params().get("target"))));
+        assertTrue(report.events().stream().noneMatch(e -> e.key().equals("chronicle.attackNothing")));
+    }
+
+    @Test
     void anOverlordAndItsVassalAreAtPeace() {
         TestWorld w = TestWorld.meadow().war();
         w.kingdom("fox", 100);

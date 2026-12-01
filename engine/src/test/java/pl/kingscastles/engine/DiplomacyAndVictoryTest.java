@@ -220,7 +220,7 @@ class DiplomacyAndVictoryTest {
     }
 
     @Test
-    void afterTheLastTurnTheMostPrestigeWinsTogetherWithAllies() {
+    void afterTheLastTurnTheMostPrestigeWinsAloneEvenWithAllies() {
         TestWorld w = TestWorld.meadow();
         w.s.maxTurns = 1;
         w.kingdom("fox", 200);
@@ -230,7 +230,66 @@ class DiplomacyAndVictoryTest {
         w.endTurn();
         assertTrue(w.s.finished);
         assertEquals("prestige", w.s.winReason);
-        assertEquals(List.of("fox", "bear"), w.s.winners);
+        assertEquals(List.of("fox"), w.s.winners, "an ally does not share the win");
+        ChronicleEvent over = w.lastReport.events().stream()
+                .filter(e -> e.key().equals("chronicle.gameOver")).findFirst().orElseThrow();
+        assertEquals("fox", over.params().get("winners"));
+    }
+
+    @Test
+    void aTieInPrestigeGoesToMoreGoldAndSaysItWasATie() {
+        TestWorld w = TestWorld.meadow();
+        w.s.maxTurns = 1;
+        int per = w.s.balance.prestigeGoldPer;
+        w.kingdom("fox", 10 * per);
+        w.kingdom("owl", 10 * per + per - 1);
+        w.kingdom("bear", 0);
+        w.endTurn();
+        assertEquals(Scoring.prestige(w.s, "fox"), Scoring.prestige(w.s, "owl"), "same prestige");
+        assertTrue(w.s.finished);
+        assertEquals(List.of("owl"), w.s.winners);
+        assertEquals("prestigeTie", w.s.winReason);
+    }
+
+    @Test
+    void aFullTieGoesToTheFirstSeatOnly() {
+        TestWorld w = TestWorld.meadow();
+        w.s.maxTurns = 1;
+        w.kingdom("fox", 50);
+        w.kingdom("owl", 50);
+        w.endTurn();
+        assertEquals(List.of("fox"), w.s.winners);
+        assertEquals("prestigeTie", w.s.winReason);
+    }
+
+    @Test
+    void anOlderGameWithTwoRichPalacesStillHasOneWinner() {
+        TestWorld w = TestWorld.meadow();
+        palaceRulesOf(w, 6);
+        Kingdom fox = w.kingdom("fox", 5000);
+        Kingdom owl = w.kingdom("owl", 9000);
+        fox.palaceDone = true;
+        owl.palaceDone = true;
+        w.s.treaties.add(new pl.kingscastles.engine.model.Treaty(TreatyType.ALLIANCE, "fox", "owl", 1, Integer.MAX_VALUE));
+        w.endTurn();
+        assertTrue(w.s.finished);
+        assertEquals("economic", w.s.winReason);
+        assertEquals(List.of("owl"), w.s.winners, "the one with more prestige, and the ally does not share it");
+    }
+
+    @Test
+    void theMilitaryWinnerWinsAloneEvenWithAllies() {
+        TestWorld w = TestWorld.meadow();
+        for (String k : List.of("fox", "owl", "bear", "stag", "wolf")) {
+            w.kingdom(k, 0);
+        }
+        w.s.kingdom("owl").overlord = "fox";
+        w.s.kingdom("bear").overlord = "fox";
+        w.s.kingdom("stag").overlord = "fox";
+        w.s.treaties.add(new pl.kingscastles.engine.model.Treaty(TreatyType.ALLIANCE, "fox", "wolf", 1, Integer.MAX_VALUE));
+        w.endTurn();
+        assertEquals("military", w.s.winReason);
+        assertEquals(List.of("fox"), w.s.winners);
     }
 
     @Test

@@ -8,10 +8,8 @@ import pl.kingscastles.engine.model.Pos;
 import pl.kingscastles.engine.model.Settlement;
 import pl.kingscastles.engine.model.Territory;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 
 /** Prestige points and the ways to win: military, the most prestige after the last turn (and the palace in older games). */
 public final class Scoring {
@@ -59,15 +57,17 @@ public final class Scoring {
 
     /**
      * Checks for an early win (military, or economic in older games) or the end of the last turn.
-     * Sets {@code finished}, {@code winners} and {@code winReason} on the state.
+     * Sets {@code finished}, {@code winners} and {@code winReason} on the state. There is always exactly one
+     * winner: allies do not share the win, and a tie in prestige goes to the kingdom with more gold, then more
+     * settlements, then the one that sat down first ({@code winReason} "prestigeTie").
      */
     public static void checkVictory(GameState s) {
         Balance b = s.balance;
-        for (Kingdom k : s.kingdoms.values()) {
-            if (b.palaceWins && k.palaceDone && k.gold >= b.economicWinGold) {
-                finish(s, k.id, "economic");
-                return;
-            }
+        List<Kingdom> rich = s.kingdoms.values().stream()
+                .filter(k -> b.palaceWins && k.palaceDone && k.gold >= b.economicWinGold).toList();
+        if (!rich.isEmpty()) {
+            finish(s, best(s, rich).id, "economic");
+            return;
         }
         for (Kingdom k : s.kingdoms.values()) {
             if (k.overlord == null && 1 + s.vassalsOf(k.id).size() >= b.militaryWinKingdoms) {
@@ -75,20 +75,37 @@ public final class Scoring {
                 return;
             }
         }
-        if (s.turn > s.maxTurns) {
-            Optional<Kingdom> best = s.kingdoms.values().stream()
-                    .max(Comparator.comparingInt((Kingdom k) -> prestige(s, k.id)));
-            best.ifPresent(k -> finish(s, k.id, "prestige"));
+        if (s.turn > s.maxTurns && !s.kingdoms.isEmpty()) {
+            List<Kingdom> all = List.copyOf(s.kingdoms.values());
+            Kingdom winner = best(s, all);
+            int top = prestige(s, winner.id);
+            boolean tie = all.stream().filter(k -> prestige(s, k.id) == top).count() > 1;
+            finish(s, winner.id, tie ? "prestigeTie" : "prestige");
         }
+    }
+
+    /**
+     * The one kingdom that wins among these: the most prestige, then more gold, then more settlements, then the
+     * first in seat order (the kingdoms' order in the state), so the result never depends on chance.
+     */
+    static Kingdom best(GameState s, List<Kingdom> among) {
+        Comparator<Kingdom> order = Comparator.comparingInt((Kingdom k) -> prestige(s, k.id))
+                .thenComparingInt(k -> k.gold)
+                .thenComparingInt(k -> s.settlementsOf(k.id).size());
+        Kingdom best = among.get(0);
+        for (Kingdom k : among) {
+            // strictly better only: on a full tie the earlier seat keeps the win
+            if (order.compare(k, best) > 0) {
+                best = k;
+            }
+        }
+        return best;
     }
 
     private static void finish(GameState s, String winner, String reason) {
         s.finished = true;
         s.winReason = reason;
-        List<String> w = new ArrayList<>();
-        w.add(winner);
-        w.addAll(s.alliesOf(winner));
         s.winners.clear();
-        s.winners.addAll(w);
+        s.winners.add(winner);
     }
 }
