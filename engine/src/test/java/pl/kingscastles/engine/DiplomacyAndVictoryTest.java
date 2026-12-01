@@ -8,6 +8,7 @@ import pl.kingscastles.engine.model.UnitType;
 import pl.kingscastles.engine.order.Order;
 
 import pl.kingscastles.engine.turn.ChronicleEvent;
+import pl.kingscastles.engine.turn.Scoring;
 import pl.kingscastles.engine.turn.TurnReport;
 
 import java.util.List;
@@ -116,23 +117,60 @@ class DiplomacyAndVictoryTest {
         assertFalse(w.s.finished);
     }
 
-    @Test
-    void palaceAndTwoThousandGoldWinTheEconomicWay() {
-        TestWorld w = TestWorld.meadow();
-        Kingdom fox = w.kingdom("fox", 2000);
-        w.kingdom("owl", 0);
-        fox.palaceDone = true;
-        w.endTurn();
-        assertTrue(w.s.finished);
-        assertEquals("economic", w.s.winReason);
-        ChronicleEvent over = w.lastReport.events().stream()
-                .filter(e -> e.key().equals("chronicle.gameOver")).findFirst().orElseThrow();
-        assertEquals(2000, over.params().get("gold"));
+    /** The palace rules of an older game, on a test world built with the current numbers. */
+    private static void palaceRulesOf(TestWorld w, int version) {
+        Balance old = Balance.forVersion(version);
+        w.s.balance.palaceWins = old.palaceWins;
+        w.s.balance.economicWinGold = old.economicWinGold;
+        w.s.balance.palaceNews = old.palaceNews;
     }
 
     @Test
-    void nineHundredGoldIsNoLongerEnough() {
+    void thePalaceNoLongerEndsTheGameItCountsInTheFinal() {
         TestWorld w = TestWorld.meadow();
+        Kingdom fox = w.kingdom("fox", 5000);
+        w.kingdom("owl", 0);
+        int before = Scoring.prestige(w.s, "fox");
+        fox.palaceDone = true;
+        assertEquals(before + 100, Scoring.prestige(w.s, "fox"));
+        TurnReport r = w.endTurn();
+        assertFalse(w.s.finished);
+        assertTrue(r.events().stream().noneMatch(e -> e.key().equals("chronicle.nearEconomicWin")));
+    }
+
+    @Test
+    void goldCountsOnePointForTwenty() {
+        TestWorld w = TestWorld.meadow();
+        w.kingdom("fox", 0);
+        int none = Scoring.prestige(w.s, "fox");
+        w.s.kingdom("fox").gold = 2000;
+        assertEquals(none + 100, Scoring.prestige(w.s, "fox"));
+    }
+
+    @Test
+    void vassalsAndConquestsGivePrestige() {
+        TestWorld w = TestWorld.meadow();
+        Kingdom fox = w.kingdom("fox", 0);
+        w.kingdom("owl", 0);
+        int none = Scoring.prestige(w.s, "fox");
+        w.s.kingdom("owl").overlord = "fox";
+        fox.conquests = 2;
+        assertEquals(none + 30 + 2 * 15, Scoring.prestige(w.s, "fox"));
+    }
+
+    @Test
+    void olderGamesStillEndWithThePalaceAndTwoThousandGold() {
+        Balance old = Balance.forVersion(6);
+        assertTrue(old.palaceWins);
+        assertEquals(50, old.prestigePalace);
+        assertEquals(10, old.prestigeGoldPer);
+        assertEquals(0, old.prestigePerVassal);
+        assertEquals(0, old.prestigePerConquest);
+        Balance now = Balance.forVersion(Balance.VERSION);
+        assertFalse(now.palaceWins);
+
+        TestWorld w = TestWorld.meadow();
+        palaceRulesOf(w, 6);
         Kingdom fox = w.kingdom("fox", 1500);
         w.kingdom("owl", 0);
         fox.palaceDone = true;
@@ -144,12 +182,19 @@ class DiplomacyAndVictoryTest {
         assertTrue(near.visibleTo().isEmpty(), "visible to all");
         assertEquals("fox", near.params().get("kingdom"));
         assertEquals(2000 - fox.gold, near.params().get("missing"));
-        assertEquals(2000, near.params().get("gold"));
+        fox.gold = 2000;
+        w.endTurn();
+        assertTrue(w.s.finished);
+        assertEquals("economic", w.s.winReason);
+        ChronicleEvent over = w.lastReport.events().stream()
+                .filter(e -> e.key().equals("chronicle.gameOver")).findFirst().orElseThrow();
+        assertEquals(2000, over.params().get("gold"));
     }
 
     @Test
     void noWarningWithoutTheFinishedPalace() {
         TestWorld w = TestWorld.meadow();
+        palaceRulesOf(w, 6);
         w.kingdom("fox", 1900);
         TurnReport r = w.endTurn();
         assertTrue(r.events().stream().noneMatch(e -> e.key().equals("chronicle.nearEconomicWin")));
@@ -160,13 +205,9 @@ class DiplomacyAndVictoryTest {
         Balance old = Balance.forVersion(4);
         assertEquals(900, old.economicWinGold);
         assertFalse(old.palaceNews);
-        Balance now = Balance.forVersion(Balance.VERSION);
-        assertEquals(2000, now.economicWinGold);
-        assertTrue(now.palaceNews);
 
         TestWorld w = TestWorld.meadow();
-        w.s.balance.economicWinGold = old.economicWinGold;
-        w.s.balance.palaceNews = old.palaceNews;
+        palaceRulesOf(w, 4);
         Kingdom fox = w.kingdom("fox", 800);
         w.kingdom("owl", 0);
         fox.palaceDone = true;

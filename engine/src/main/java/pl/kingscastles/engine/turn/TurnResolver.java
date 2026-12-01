@@ -496,12 +496,14 @@ public final class TurnResolver {
                     ledger(winner.id, "ledger.loot", loot, "village", st.name);
                 }
                 st.owner = winner.id;
+                winner.conquests++;
                 event(CAPTURE, "chronicle.villageCaptured", ALL, "village", st.name, "by", winner.id, "from", loser.id, "loot", loot);
             } else {
                 if (winner.id.equals(loser.overlord)) {
                     continue;
                 }
                 loser.overlord = winner.id;
+                winner.conquests++;
                 if (loser.id.equals(winner.overlord)) {
                     winner.overlord = null;
                 }
@@ -800,7 +802,7 @@ public final class TurnResolver {
         if (s.finished) {
             event(SAVE, "chronicle.gameOver", ALL, "reason", s.winReason, "winners", String.join(",", s.winners),
                     "gold", b.economicWinGold);
-        } else if (b.palaceNews) {
+        } else if (b.palaceNews && b.palaceWins) {
             // a kingdom with the finished palace is one step from winning: everyone hears how close it is
             for (Kingdom k : s.kingdoms.values()) {
                 if (k.palaceDone) {

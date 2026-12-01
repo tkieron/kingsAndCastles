@@ -12,17 +12,25 @@ public class Balance {
      * The rules a new game is played by. A game saved earlier is replayed from its orders, so it keeps the
      * rules it started with ({@link #forVersion}); change this number whenever a change here alters replays.
      */
-    public static final int VERSION = 6;
+    public static final int VERSION = 7;
 
     /**
      * The numbers a game of this rules version was played with. 0 = before longer games (November 2026),
      * 1 = before happiness points (December 2026), 2 = before the harder economy (December 2026),
      * 3 = before support in attacks (December 2026),
      * 4 = before the 2000 gold economic win and the palace news (December 2026),
-     * 5 = before favourite terrain (December 2026).
+     * 5 = before favourite terrain (December 2026),
+     * 6 = before the Great King's final (no palace win, palace and conquests count at the end) (December 2026).
      */
     public static Balance forVersion(int version) {
         Balance b = new Balance();
+        if (version < 7) {
+            b.palaceWins = true;
+            b.prestigePalace = 50;
+            b.prestigeGoldPer = 10;
+            b.prestigePerVassal = 0;
+            b.prestigePerConquest = 0;
+        }
         if (version < 6) {
             b.favouriteTerrainBonus = 0;
             b.knightRoughTerrainPenalty = 0;
@@ -178,6 +186,12 @@ public class Balance {
      */
     public int economicWinGold = 2000;
     /**
+     * true = a finished Great Palace with {@link #economicWinGold} ends the game at once (older games).
+     * false = the game always goes to the last turn and the palace counts in the Great King's final
+     * ({@link #prestigePalace}).
+     */
+    public boolean palaceWins = false;
+    /**
      * Everyone hears when a kingdom starts the Great Palace, and every turn how much gold a kingdom with the
      * finished palace still lacks to win. false = only the finished palace is announced (older games).
      */
@@ -188,13 +202,17 @@ public class Balance {
     public int idleTurnsBeforeAi = 3;
 
     // prestige
-    public int prestigeGoldPer = 10;
+    public int prestigeGoldPer = 20;
     public int prestigePerFamily = 2;
     public int prestigePerBuilding = 5;
     public int prestigePerSettlement = 10;
     public int prestigeHappy = 15;
     public int prestigePerAlly = 10;
-    public int prestigePalace = 50;
+    public int prestigePalace = 100;
+    /** For every kingdom that is the kingdom's vassal at the end. */
+    public int prestigePerVassal = 30;
+    /** For every village or castle the kingdom has taken in war (a lost one does not take it back). */
+    public int prestigePerConquest = 15;
     public int prestigeBrokenPromise = -20;
 
     /** Gold one family pays per turn at this tax (before the sad people's discount). */

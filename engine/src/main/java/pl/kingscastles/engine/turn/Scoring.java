@@ -13,7 +13,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-/** Prestige points and the three ways to win. */
+/** Prestige points and the ways to win: military, the most prestige after the last turn (and the palace in older games). */
 public final class Scoring {
 
     private Scoring() {
@@ -36,6 +36,8 @@ public final class Scoring {
         if (k.palaceDone) {
             p += b.prestigePalace;
         }
+        p += s.vassalsOf(kingdomId).size() * b.prestigePerVassal;
+        p += k.conquests * b.prestigePerConquest;
         p += k.brokenPromises * b.prestigeBrokenPromise;
         p -= k.loanLeft / 10;
         return p;
@@ -56,13 +58,13 @@ public final class Scoring {
     }
 
     /**
-     * Checks for an early win (economic or military) or the end of the last turn.
+     * Checks for an early win (military, or economic in older games) or the end of the last turn.
      * Sets {@code finished}, {@code winners} and {@code winReason} on the state.
      */
     public static void checkVictory(GameState s) {
         Balance b = s.balance;
         for (Kingdom k : s.kingdoms.values()) {
-            if (k.palaceDone && k.gold >= b.economicWinGold) {
+            if (b.palaceWins && k.palaceDone && k.gold >= b.economicWinGold) {
                 finish(s, k.id, "economic");
                 return;
             }
