@@ -294,7 +294,7 @@ class WarTest {
     @Test
     void gamesStartedBeforeFavouriteTerrainKeepTheOldNumbers() {
         TestWorld w = TestWorld.meadow().war();
-        Balance old = Balance.forVersion(4);
+        Balance old = Balance.forVersion(5);
         w.s.balance.favouriteTerrainBonus = old.favouriteTerrainBonus;
         w.s.balance.knightRoughTerrainPenalty = old.knightRoughTerrainPenalty;
         w.kingdom("fox", 0);

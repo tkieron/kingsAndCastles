@@ -76,9 +76,12 @@ final class TestWorld {
         return this;
     }
 
+    TurnReport lastReport;
+
     TurnReport endTurn() {
         TurnReport r = TurnResolver.resolve(s, new HashMap<>(orders));
         orders.clear();
+        lastReport = r;
         return r;
     }
 

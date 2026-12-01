@@ -27,6 +27,8 @@ class RulesVersionTest {
         Balance b = RoomService.setupOf(room.record).balance();
         assertEquals(1, b.ordersPerSettlement);
         assertEquals(15, b.palaceInstallments);
+        assertEquals(2000, b.economicWinGold);
+        assertTrue(b.palaceNews);
     }
 
     @Test

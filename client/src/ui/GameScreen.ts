@@ -12,7 +12,7 @@ import { keepInside, placeCard } from '../game/sheetPlace';
 import { greeted, INTRO, markGreeted, TOUR, Tutorial, tutorialSeen } from './Tutorial';
 import { grosikSvg } from './grosik';
 import { avatarSvg, avatarWho } from '../game/avatars';
-import { clock, eventText, happinessText, kingdomName, ledgerText, orderText, placeName, playerLabel, season, setRealms } from '../game/text';
+import { clock, eventText, happinessText, kingdomName, ledgerText, PALACE_NEWS, palaceMark, orderText, placeName, playerLabel, season, setRealms } from '../game/text';
 import type {
   BuildingType, ChronicleEvent, GameState, KingdomView, Order, Pos, ProposalView, Problem, Rules, SettlementView, TaxRate, TreatyType,
   UnitType, UnitView,
@@ -130,7 +130,7 @@ export class GameScreen {
       kingdom: kingdomName(me.id),
       peace: (b.peaceTurns ?? 5) + 1,
       castles: b.militaryWinKingdoms ?? 4,
-      gold: b.economicWinGold ?? 900,
+      gold: b.economicWinGold ?? 2000,
       turns: this.state?.maxTurns ?? 60,
       name: me.playerName ?? '',
       title: t(avatarWho(me.avatar) === 'queen' ? 'intro.queen' : 'intro.king'),
@@ -1175,7 +1175,7 @@ export class GameScreen {
       h('ol', { class: 'chronicle' }, ...r.events.map((e) => h('li', {}, h('span', { class: 'phase-tag' }, String(e.phase)), eventText(e)))),
       h('div', { class: 'label dark' }, word('w.prestige')),
       h('ol', { class: 'ranking' }, ...ranking.map((k) => h('li', {},
-        h('span', { class: 'dot', style: `background:${k.color}` }), `${kingdomName(k.id)} – ${k.prestige}`))));
+        h('span', { class: 'dot', style: `background:${k.color}` }), `${kingdomName(k.id)} – ${k.prestige}${palaceMark(k, this.rules.balance.palaceInstallments)}`))));
   }
 
   private marketView(): HTMLElement {
@@ -1557,10 +1557,10 @@ export class GameScreen {
         h('span', { class: 'goal-how' }, t('goal.how'))),
       h('ul', {},
         h('li', {}, t('goal.way1')),
-        h('li', {}, t('goal.way2', { gold: b.economicWinGold ?? 900 })),
+        h('li', {}, t('goal.way2', { gold: b.economicWinGold ?? 2000 })),
         h('li', {}, t('goal.way3', { castles: b.militaryWinKingdoms ?? 4 }))),
       h('ol', { class: 'ranking light' }, ...ranking.map((k) => h('li', { class: k.id === me.id ? 'me-row' : '' },
-        h('span', { class: 'dot', style: `background:${k.color}` }), `${kingdomName(k.id)} – ${k.prestige}`))));
+        h('span', { class: 'dot', style: `background:${k.color}` }), `${kingdomName(k.id)} – ${k.prestige}${palaceMark(k, this.rules.balance.palaceInstallments)}`))));
   }
 
   /** After a turn: gold and food before and after, where the gold went, and what happened to the child's kingdom. */
@@ -1586,9 +1586,11 @@ export class GameScreen {
         h('span', { class: d >= 0 ? 'good-dark' : 'bad' }, signed(d)));
     };
     const mineIds = new Set([me.id]);
-    const aboutMe = (r?.events ?? []).filter((e) => e.visibleTo.includes(me.id)
+    // someone building the Great Palace or close to the economic win: every child must see it, first
+    const palace = (r?.events ?? []).filter((e) => PALACE_NEWS.has(e.key));
+    const aboutMe = (r?.events ?? []).filter((e) => !PALACE_NEWS.has(e.key) && (e.visibleTo.includes(me.id)
       || Object.values(e.params).some((v) => typeof v === 'string' && mineIds.has(v))
-      || e.key.startsWith('event.'));
+      || e.key.startsWith('event.')));
     const next = h('button', { class: 'btn-ready', onclick: close }, t('sum.next', { n: s.turn }));
     this.summary = h('div', { class: 'tut dim', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('sum.title', { n: r?.turn ?? s.turn - 1 }) },
       h('div', { class: 'tut-card middle summary' },
@@ -1598,6 +1600,7 @@ export class GameScreen {
         r && r.ledger.length ? h('details', { class: 'sum-money' }, h('summary', {}, t('sum.money')),
           h('table', { class: 'ledger' }, ...r.ledger.map((l) => h('tr', {}, h('td', {}, ledgerText(l)),
             h('td', { class: l.gold >= 0 ? 'num good-dark' : 'num bad' }, signed(l.gold)))))) : null,
+        palace.length ? h('ul', { class: 'sum-events sum-palace' }, ...palace.map((e) => h('li', {}, `🏰 ${eventText(e)}`))) : null,
         h('div', { class: 'label dark' }, t('sum.happened')),
         aboutMe.length
           ? h('ul', { class: 'sum-events' }, ...aboutMe.slice(0, 6).map((e) => h('li', {}, eventText(e, { short: true }))))
@@ -1662,7 +1665,7 @@ export class GameScreen {
       h('p', { class: 'muted' }, t('game.spectator')),
       h('ol', { class: 'ranking light' }, ...ranking.map((k) => h('li', {},
         h('span', { class: 'dot', style: `background:${k.color}` }),
-        `${kingdomName(k.id)} (${playerLabel(k)}) – ${k.prestige}`,
+        `${kingdomName(k.id)} (${playerLabel(k)}) – ${k.prestige}${palaceMark(k, this.rules.balance.palaceInstallments)}`,
         s.ready.includes(k.id) ? ' ✔' : ''))),
       h('p', {}, t('game.readyCount', { n: humans.filter((k) => s.ready.includes(k.id)).length, all: humans.length })),
       this.host && !s.finished ? h('button', { class: 'btn-ready', onclick: () => this.conn.endTurn() }, t('game.hostEnd')) : null,
@@ -1672,10 +1675,13 @@ export class GameScreen {
 
   private gameOver(): HTMLElement {
     const s = this.state!;
+    // the goal the game was really played by (an older game keeps its own), as the last turn's chronicle says
+    const over = s.report?.events.find((e) => e.key === 'chronicle.gameOver');
+    const winGold = Number(over?.params.gold ?? this.rules.balance.economicWinGold ?? 2000);
     return h('div', { class: 'game-over' },
       h('div', { class: 'title' }, t('game.over')),
       h('p', {}, t('game.winner', { names: s.winners.map(kingdomName).join(', ') })),
-      s.winReason ? h('p', { class: 'small' }, t(`game.win.${s.winReason}`)) : null,
+      s.winReason ? h('p', { class: 'small' }, t(`game.win.${s.winReason}`, { gold: winGold })) : null,
       h('button', { class: 'btn', onclick: () => this.onLeave() }, t('game.leave')));
   }
 }
