@@ -63,7 +63,7 @@ try {
   await host.getByRole('button', { name: 'Zaczynamy!' }).click();
   for (const page of kids) {
     await page.getByText('Wiosna').first().waitFor();
-    await page.getByText(/1\/20/).first().waitFor();
+    await page.getByText(/1\/60/).first().waitFor();
   }
   check(true, 'the game starts on every screen');
   await shot(kids[0], '2-turn-1');
@@ -79,7 +79,7 @@ try {
   }
   for (const page of kids) {
     await page.getByText('Koniec tury 1!').waitFor({ timeout: 15000 });
-    await page.getByText(/2\/20/).first().waitFor();
+    await page.getByText(/2\/60/).first().waitFor();
   }
   check(true, 'the turn ends when both children are ready, and turn 2 begins');
   await shot(kids[0], '3-turn-2');
