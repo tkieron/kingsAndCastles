@@ -142,3 +142,12 @@ export function clock(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
+
+/** Chronicle news about someone's Great Palace that every child hears: the way to the economic win. */
+export const PALACE_NEWS = new Set(['chronicle.palaceStarted', 'chronicle.palaceDone', 'chronicle.nearEconomicWin']);
+
+/** A mark after a kingdom in the ranking: how far its Great Palace is (" 🏰 3/15"), or " 🏰✓" when it is finished. */
+export function palaceMark(k: { palaceDone: boolean; palacePaid: number }, installments: number | undefined): string {
+  if (k.palaceDone) return ' 🏰✓';
+  return k.palacePaid > 0 ? ` 🏰 ${k.palacePaid}/${installments ?? 15}` : '';
+}

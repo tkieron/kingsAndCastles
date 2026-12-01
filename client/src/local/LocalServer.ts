@@ -35,7 +35,7 @@ interface RoomRecord {
 }
 
 /** The engine's Balance.VERSION: the rules a new game is played by. */
-const RULES_VERSION = 4;
+const RULES_VERSION = 5;
 
 type Listener = { token?: string; hostToken?: string; send: (m: ServerMessage) => void };
 

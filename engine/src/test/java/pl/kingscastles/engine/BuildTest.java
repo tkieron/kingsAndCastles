@@ -9,6 +9,8 @@ import pl.kingscastles.engine.model.Unit;
 import pl.kingscastles.engine.model.UnitType;
 import pl.kingscastles.engine.order.Order;
 import pl.kingscastles.engine.order.OrderValidator;
+import pl.kingscastles.engine.turn.ChronicleEvent;
+import pl.kingscastles.engine.turn.TurnReport;
 
 import java.util.List;
 
@@ -86,6 +88,24 @@ class BuildTest {
             w.endTurn();
         }
         assertTrue(fox.palaceDone);
+    }
+
+    @Test
+    void everyoneHearsWhenSomeoneStartsTheGreatPalace() {
+        TestWorld w = TestWorld.meadow();
+        w.kingdom("fox", 3000);
+        Settlement castle = w.castle("fox", 5, 5);
+        w.order("fox", new Order.Build(castle.id, BuildingType.GREAT_PALACE));
+        TurnReport first = w.endTurn();
+        ChronicleEvent started = first.events().stream()
+                .filter(e -> e.key().equals("chronicle.palaceStarted")).findFirst().orElseThrow();
+        assertTrue(started.visibleTo().isEmpty(), "visible to all");
+        assertEquals("fox", started.params().get("kingdom"));
+        assertEquals(15, started.params().get("of"));
+        // only once: the second installment is news for fox alone
+        w.order("fox", new Order.Build(castle.id, BuildingType.GREAT_PALACE));
+        TurnReport second = w.endTurn();
+        assertTrue(second.events().stream().noneMatch(e -> e.key().equals("chronicle.palaceStarted")));
     }
 
     @Test

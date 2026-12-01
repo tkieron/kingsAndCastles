@@ -127,6 +127,7 @@ public final class Engine {
                 "palaceInstallment", b.palaceInstallment,
                 "palaceInstallments", b.palaceInstallments,
                 "economicWinGold", b.economicWinGold,
+                "palaceNews", b.palaceNews,
                 "militaryWinKingdoms", b.militaryWinKingdoms,
                 "idleTurnsBeforeAi", b.idleTurnsBeforeAi,
                 "prestigeGoldPer", b.prestigeGoldPer,
