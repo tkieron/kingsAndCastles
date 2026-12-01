@@ -6,10 +6,23 @@ import { defaultKingdomName, kingdomName } from '../game/text';
 import { avatarsOf, avatarSvg, type Who } from '../game/avatars';
 import type { Controller, Rules } from '../types';
 import { castleIcon } from './GameScreen';
+import { DEFAULT_TURN_SECONDS, longestGameMinutes, TURN_LENGTHS, WARMUP_TURNS } from '../game/turnClock';
+
+/** A line under the turn length and the number of turns: how long the whole game can last at most. */
+function gameLength(turnSel: HTMLSelectElement, turnsSel: HTMLSelectElement): HTMLElement {
+  const el = h('p', { class: 'small muted', 'aria-live': 'polite' });
+  const update = () => {
+    const minutes = longestGameMinutes(Number(turnSel.value), Number(turnsSel.value));
+    el.textContent = minutes ? t('home.gameLength', { min: minutes, warmup: WARMUP_TURNS }) : t('home.gameLengthNoLimit');
+  };
+  turnSel.addEventListener('change', update);
+  turnsSel.addEventListener('change', update);
+  update();
+  return el;
+}
 
 const LEVELS: Controller[] = ['HUMAN', 'AI_BEGINNER', 'AI_ADVANCED', 'AI_PRO'];
 const DEFAULT_SEATS: Controller[] = ['HUMAN', 'HUMAN', 'HUMAN', 'AI_PRO', 'AI_BEGINNER', 'AI_ADVANCED', 'AI_ADVANCED'];
-const TURN_LENGTHS = [0, 30, 60, 90, 120, 180];
 /** How long a game can be, in turns. The server takes 10 to 90 (older rooms were shorter). */
 const TURN_COUNTS = [30, 45, 60, 75, 90];
 const DEFAULT_TURNS = 60;
@@ -122,7 +135,7 @@ export function homeScreen(rules: Rules | null, go: (seat: Seat) => void, relang
   h('button', { class: 'btn-ready', type: 'submit' }, t('home.joinButton')));
 
   const turnSel = h('select', { class: 'input', 'aria-label': t('home.turnLength') },
-    ...TURN_LENGTHS.map((s) => h('option', { value: s, selected: s === 60 }, s ? t('home.seconds', { n: s }) : t('home.noLimit'))));
+    ...TURN_LENGTHS.map((s) => h('option', { value: s, selected: s === DEFAULT_TURN_SECONDS }, s ? t('home.seconds', { n: s }) : t('home.noLimit'))));
   const turnsSel = h('select', { class: 'input', 'aria-label': t('home.turns') },
     ...TURN_COUNTS.map((n) => h('option', { value: n, selected: n === DEFAULT_TURNS }, String(n))));
   const seatSels = DEFAULT_SEATS.map((c, i) => h('select', { class: 'input', 'aria-label': `${t('lobby.seatKind')} ${i + 1}` },
@@ -152,6 +165,7 @@ export function homeScreen(rules: Rules | null, go: (seat: Seat) => void, relang
   },
   h('h2', {}, t('home.create')),
   h('div', { class: 'row wrap' }, h('label', { class: 'col' }, t('home.turnLength'), turnSel), h('label', { class: 'col' }, t('home.turns'), turnsSel)),
+  gameLength(turnSel, turnsSel),
   h('div', { class: 'seats' }, ...seatSels.map((sel, i) => {
     const k = kingdoms[i];
     return h('div', { class: 'row' },
@@ -202,6 +216,7 @@ export function homeScreen(rules: Rules | null, go: (seat: Seat) => void, relang
   h('h2', {}, t('home.solo')),
   soloWho.el,
   h('div', { class: 'row wrap' }, h('label', { class: 'col' }, t('home.turnLength'), soloTurn), h('label', { class: 'col' }, t('home.turns'), soloTurns)),
+  gameLength(soloTurn, soloTurns),
   h('label', { class: 'col' }, t('home.soloLevel'), soloLevel),
   h('button', { class: 'btn-ready', type: 'submit' }, t('home.soloButton')));
 

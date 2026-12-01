@@ -138,6 +138,8 @@ export const en = {
   'home.noLimit': 'No limit',
   'home.seconds': '{n} s',
   'home.turns': 'Number of turns',
+  'home.gameLength': 'The whole game takes at most {min} min (the first {warmup} turns are half as long again).',
+  'home.gameLengthNoLimit': 'With no limit a turn ends when everyone is ready.',
   'home.language': 'Język / Language',
   'home.server': 'Server',
   'tut.title': 'How to play',

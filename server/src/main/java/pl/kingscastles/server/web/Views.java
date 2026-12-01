@@ -49,7 +49,7 @@ public final class Views {
                         int turn,
                         int maxTurns,
                         Long turnEndsAt,
-                        int turnSeconds,
+                        int turnSeconds, // the full length of this turn (longer in the first turns), for the time bar
                         int foodPrice,
                         String me,
                         MapView map,

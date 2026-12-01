@@ -136,6 +136,8 @@ export const pl: Record<Key, string> = {
   'home.noLimit': 'Bez limitu',
   'home.seconds': '{n} s',
   'home.turns': 'Liczba tur',
+  'home.gameLength': 'Cała gra potrwa najwyżej {min} min (pierwsze {warmup} tur jest o połowę dłuższych).',
+  'home.gameLengthNoLimit': 'Bez limitu tura kończy się, gdy wszyscy są gotowi.',
   'home.language': 'Język / Language',
   'home.server': 'Serwer',
   'tut.title': 'Jak grać',
