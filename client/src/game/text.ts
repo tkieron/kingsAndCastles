@@ -86,6 +86,8 @@ export function eventText(e: ChronicleEvent, opts: { short?: boolean } = {}): st
     p.support = including(Number(e.params.attackerSupport ?? 0), Number(e.params.attackerTerrain ?? 0));
     p.defenderExtra = including(0, Number(e.params.defenderTerrain ?? 0));
   }
+  // no loot: an empty treasury, or a game from before the stronger vassal
+  if (e.key === 'chronicle.castleCaptured' && !Number(e.params.loot ?? 0)) return t('chronicle.castleCapturedNoLoot', p);
   if (e.key === 'chronicle.built') {
     p.where = e.params.settlement ? t('where.at', { settlement: p.settlement }) : '';
   }
@@ -159,4 +161,27 @@ export const PALACE_NEWS = new Set(['chronicle.palaceStarted', 'chronicle.palace
 export function palaceMark(k: { palaceDone: boolean; palacePaid: number }, installments: number | undefined): string {
   if (k.palaceDone) return ' 🏰✓';
   return k.palacePaid > 0 ? ` 🏰 ${k.palacePaid}/${installments ?? 15}` : '';
+}
+
+/**
+ * What a taken castle means for this child, line by line: the new overlord sees what they won, the new vassal
+ * what they lost and how to get free. Empty when no castle of theirs, or by them, was taken this turn.
+ */
+export function vassalNews(events: ChronicleEvent[], me: string, balance: Record<string, unknown>): { won: boolean; lines: string[] }[] {
+  const out: { won: boolean; lines: string[] }[] = [];
+  const peace = !!balance.vassalPeace;
+  for (const e of events) {
+    if (e.key !== 'chronicle.castleCaptured') continue;
+    const won = e.params.by === me;
+    if (!won && e.params.vassal !== me) continue;
+    const p = { ...niceParams(e.params), prestige: balance.prestigePerVassal ?? 30, price: balance.freedomPrice ?? 150 };
+    const loot = Number(e.params.loot ?? 0);
+    const lines = won
+      ? [t('vassal.wonTitle', p), t('vassal.wonCastle', p), ...(loot ? [t('vassal.wonLoot', p)] : []), t('vassal.wonTribute', p),
+        ...(Number(p.prestige) ? [t('vassal.wonPrestige', p)] : []), ...(peace ? [t('vassal.wonPeace', p)] : []), t('vassal.wonFreedom', p)]
+      : [t('vassal.lostTitle', p), t('vassal.lostCastle', p), ...(loot ? [t('vassal.lostLoot', p)] : []), t('vassal.lostTribute', p),
+        ...(peace ? [t('vassal.lostPeace', p)] : []), t('vassal.lostFreedom', p)];
+    out.push({ won, lines });
+  }
+  return out;
 }

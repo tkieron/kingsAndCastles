@@ -135,7 +135,7 @@ class WarTest {
     void takingACastleMakesAVassalWhoPlaysOnAndCanBuyFreedom() {
         TestWorld w = TestWorld.meadow().war();
         Kingdom fox = w.kingdom("fox", 0);
-        Kingdom owl = w.kingdom("owl", 300);
+        Kingdom owl = w.kingdom("owl", 400);
         Settlement castle = w.castle("owl", 6, 6);
         castle.families = 0;
         Unit knight = w.unit("fox", UnitType.KNIGHT, 5, 6);
@@ -322,5 +322,76 @@ class WarTest {
         var battle = w.endTurn().events().stream().filter(e -> e.key().equals("chronicle.battle")).findFirst().orElseThrow();
         assertEquals(-1, battle.params().get("attackerTerrain"));
         assertEquals(2, battle.params().get("defenderTerrain"));
+    }
+
+    @Test
+    void takingACastleTakesHalfTheTreasuryAndSaysSo() {
+        TestWorld w = TestWorld.meadow().war();
+        Kingdom fox = w.kingdom("fox", 0);
+        Kingdom owl = w.kingdom("owl", 301);
+        Settlement castle = w.castle("owl", 6, 6);
+        castle.families = 0;
+        Unit knight = w.unit("fox", UnitType.KNIGHT, 5, 6);
+        w.order("fox", new Order.Attack(knight.id, castle.pos));
+        var report = w.endTurn();
+        var news = report.events().stream().filter(e -> e.key().equals("chronicle.castleCaptured")).findFirst().orElseThrow();
+        assertEquals(150, news.params().get("loot"), "half of 301 gold, rounded down");
+        assertTrue(report.ledgers().get("fox").stream().anyMatch(l -> l.key().equals("ledger.vassalLoot") && l.gold() == 150));
+        assertTrue(report.ledgers().get("owl").stream().anyMatch(l -> l.key().equals("ledger.vassalLootLost") && l.gold() == -150));
+    }
+
+    @Test
+    void anOverlordAndItsVassalAreAtPeace() {
+        TestWorld w = TestWorld.meadow().war();
+        w.kingdom("fox", 100);
+        Kingdom owl = w.kingdom("owl", 100);
+        owl.overlord = "fox";
+        Settlement castle = w.castle("owl", 6, 6);
+        Settlement village = w.village("owl", 6, 2);
+        Unit knight = w.unit("fox", UnitType.KNIGHT, 5, 6);
+        Unit archer = w.unit("fox", UnitType.ARCHER, 5, 2);
+        Unit spear = w.unit("owl", UnitType.SPEARMAN, 9, 9);
+        Unit foxGuard = w.unit("fox", UnitType.SPEARMAN, 9, 8);
+        assertTrue(w.s.atPeace("fox", "owl"));
+        w.order("fox", new Order.Move(knight.id, List.of(castle.pos)));
+        w.order("fox", new Order.Attack(archer.id, village.pos));
+        w.order("owl", new Order.Attack(spear.id, foxGuard.pos));
+        var report = w.endTurn();
+        assertEquals(p(5, 6), knight.pos, "the overlord's army stays out of the vassal's castle");
+        assertEquals("owl", village.owner, "the vassal's villages are safe from its overlord");
+        assertTrue(w.alive(foxGuard), "the vassal may not attack its overlord");
+        assertTrue(report.events().stream().anyMatch(e -> e.key().equals("chronicle.attackAtPeace")));
+        assertEquals("fox", owl.overlord);
+    }
+
+    @Test
+    void buyingFreedomEndsThePeace() {
+        TestWorld w = TestWorld.meadow().war();
+        w.kingdom("fox", 100);
+        Kingdom owl = w.kingdom("owl", 1000);
+        owl.overlord = "fox";
+        w.order("owl", new Order.BuyFreedom());
+        w.endTurn();
+        assertNull(owl.overlord);
+        assertFalse(w.s.atPeace("fox", "owl"));
+    }
+
+    @Test
+    void olderGamesKeepTheWeakVassal() {
+        Balance old = Balance.forVersion(7);
+        assertEquals(0, old.vassalLootPercent);
+        assertFalse(old.vassalPeace);
+        TestWorld w = TestWorld.meadow().war();
+        w.s.balance.vassalPeace = false;
+        w.s.balance.vassalLootPercent = 0;
+        w.kingdom("fox", 100);
+        Kingdom owl = w.kingdom("owl", 100);
+        owl.overlord = "fox";
+        Settlement village = w.village("owl", 6, 2);
+        Unit archer = w.unit("fox", UnitType.ARCHER, 5, 2);
+        assertFalse(w.s.atPeace("fox", "owl"));
+        w.order("fox", new Order.Attack(archer.id, village.pos));
+        w.endTurn();
+        assertEquals("fox", village.owner);
     }
 }

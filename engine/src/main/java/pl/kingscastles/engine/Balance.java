@@ -12,7 +12,7 @@ public class Balance {
      * The rules a new game is played by. A game saved earlier is replayed from its orders, so it keeps the
      * rules it started with ({@link #forVersion}); change this number whenever a change here alters replays.
      */
-    public static final int VERSION = 7;
+    public static final int VERSION = 8;
 
     /**
      * The numbers a game of this rules version was played with. 0 = before longer games (November 2026),
@@ -20,10 +20,15 @@ public class Balance {
      * 3 = before support in attacks (December 2026),
      * 4 = before the 2000 gold economic win and the palace news (December 2026),
      * 5 = before favourite terrain (December 2026),
-     * 6 = before the Great King's final (no palace win, palace and conquests count at the end) (December 2026).
+     * 6 = before the Great King's final (no palace win, palace and conquests count at the end) (December 2026),
+     * 7 = before the stronger vassal (loot from the treasury, peace between overlord and vassal) (December 2026).
      */
     public static Balance forVersion(int version) {
         Balance b = new Balance();
+        if (version < 8) {
+            b.vassalLootPercent = 0;
+            b.vassalPeace = false;
+        }
         if (version < 7) {
             b.palaceWins = true;
             b.prestigePalace = 50;
@@ -143,6 +148,10 @@ public class Balance {
     public int castleProtectedUntilTurn = 9;
     public int villageLoot = 20;
     public int vassalTribute = 10;
+    /** Taking a castle takes this share of the new vassal's treasury at once. */
+    public int vassalLootPercent = 50;
+    /** An overlord and its vassal are at peace: they may not attack each other nor enter each other's settlements. */
+    public boolean vassalPeace = true;
     public int freedomPrice = 150;
     public int pactTurns = 5;
     public int breakDelayTurns = 2;

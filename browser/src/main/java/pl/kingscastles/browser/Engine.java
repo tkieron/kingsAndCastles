@@ -111,6 +111,8 @@ public final class Engine {
                 "villageLoot", b.villageLoot,
                 "vassalTribute", b.vassalTribute,
                 "freedomPrice", b.freedomPrice,
+                "vassalLootPercent", b.vassalLootPercent,
+                "vassalPeace", b.vassalPeace,
                 "pactTurns", b.pactTurns,
                 "breakDelayTurns", b.breakDelayTurns,
                 "brokenPromiseMarkTurns", b.brokenPromiseMarkTurns,
