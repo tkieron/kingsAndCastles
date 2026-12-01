@@ -1414,7 +1414,7 @@ export class GameScreen {
           title: ask === 'ok' ? undefined : t('dip.surrenderNeedsArmy'),
           onclick: () => this.setOrder((o) => o.order === 'proposeTreaty' && o.to === k.id && o.type === 'SURRENDER',
             asking ? undefined : { order: 'proposeTreaty', to: k.id, type: 'SURRENDER' }),
-        }, `🏳️ ${t('dip.surrender')}`));
+        }, icon('flag', 18), t('dip.surrender')));
       }
       row.append(actions);
       box.append(row);
@@ -1625,15 +1625,15 @@ export class GameScreen {
         h('div', { class: 'title' }, t('intro.title')),
         offers.length ? h('p', { class: 'small' }, t('intro.text')) : null,
         ...wars.map((e) => h('div', { class: 'intro-item war' },
-          h('p', {}, `⚔️ ${t('intro.war', {
+          h('p', { class: 'with-icon' }, icon('army', 22), t('intro.war', {
             by: kingdomName(String(e.params.by)), type: t(`t.${String(e.params.type)}`), turn: Number(e.params.lastTurn) + 1,
-          })}`))),
+          })))),
         ...offers.map((p) => {
           const given = answerOf(p);
           if (p.type === 'SURRENDER') {
             const b = this.rules.balance;
             return h('div', { class: 'intro-item war' },
-              h('p', {}, `🏳️ ${t('intro.surrender', { from: kingdomName(p.from) })}`),
+              h('p', { class: 'with-icon' }, icon('flag', 22), t('intro.surrender', { from: kingdomName(p.from) })),
               h('p', { class: 'small' }, t('intro.surrenderYes', { price: b.freedomPrice ?? 150 })),
               h('p', { class: 'small' }, t('intro.surrenderNo', { loot: b.vassalLootPercent ?? 50, tribute: b.vassalTribute ?? 10 })),
               h('div', { class: 'row wrap' },
@@ -1643,7 +1643,7 @@ export class GameScreen {
                   `${given === 'rejectTreaty' ? '✔ ' : ''}${t('intro.fight')}`)));
           }
           return h('div', { class: 'intro-item' },
-            h('p', {}, `🤝 ${t('intro.offer', { from: kingdomName(p.from), type: t(`t.${p.type}`) })}`),
+            h('p', { class: 'with-icon' }, icon('diplomacy', 22), t('intro.offer', { from: kingdomName(p.from), type: t(`t.${p.type}`) })),
             h('div', { class: 'row wrap' },
               h('button', { class: `option slim${given === 'acceptTreaty' ? ' chosen' : ''}`, onclick: () => answer(p, true) },
                 `${given === 'acceptTreaty' ? '✔ ' : ''}${t('intro.yes')}`),
@@ -1762,7 +1762,7 @@ export class GameScreen {
         r && r.ledger.length ? h('details', { class: 'sum-money' }, h('summary', {}, t('sum.money')),
           h('table', { class: 'ledger' }, ...r.ledger.map((l) => h('tr', {}, h('td', {}, ledgerText(l)),
             h('td', { class: l.gold >= 0 ? 'num good-dark' : 'num bad' }, signed(l.gold)))))) : null,
-        palace.length ? h('ul', { class: 'sum-events sum-palace' }, ...palace.map((e) => h('li', {}, `🏰 ${eventText(e)}`))) : null,
+        palace.length ? h('ul', { class: 'sum-events sum-palace' }, ...palace.map((e) => h('li', { class: 'with-icon' }, icon('build', 22), eventText(e)))) : null,
         ...vassal.map((v) => h('div', { class: `sum-vassal${v.won ? ' won' : ' lost'}` },
           h('div', { class: 'sum-vassal-title' }, v.lines[0]),
           h('ul', {}, ...v.lines.slice(1).map((l) => h('li', {}, l))))),
@@ -1887,7 +1887,7 @@ export class GameScreen {
     const over = s.report?.events.find((e) => e.key === 'chronicle.gameOver');
     const winGold = Number(over?.params.gold ?? this.rules.balance.economicWinGold ?? 2000);
     return h('div', { class: 'game-over' },
-      h('div', { class: 'title' }, t('game.over')),
+      h('div', { class: 'title with-icon' }, icon('trophy', 34), t('game.over')),
       h('p', {}, t('game.winner', { names: s.winners.map(kingdomName).join(', ') })),
       s.winReason ? h('p', { class: 'small' }, t(`game.win.${s.winReason}`, { gold: winGold })) : null,
       h('button', { class: 'btn', onclick: () => this.onLeave() }, t('game.leave')));

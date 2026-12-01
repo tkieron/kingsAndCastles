@@ -1,28 +1,30 @@
-// Pixel art for the map, drawn on an 11×11 grid per field (the same grid as the approved mockups).
-// Everything is drawn in code, so the game has no image files to load.
+// The flat map's pictures (the map for devices without a graphics card), drawn in the same colours and
+// shapes as the 3D map. Everything is drawn in code, so the game has no image files to load.
+import type { UnitType } from '../types';
+import { drawUnitIcon } from './unitIcon';
 
 export const PALETTE = {
-  ink: '#0a0916',
-  meadow: '#6abe30',
-  forest: '#4f9a3a',
-  hills: '#8fae45',
-  mountain: '#8a8f7a',
-  lake: '#3a6fc4',
-  river: '#4f8fe0',
-  tree: '#1f6b3f',
-  trunk: '#5a3a22',
-  hill1: '#c9a24a',
-  hill2: '#b38b38',
-  rock: '#5f5a6b',
-  snow: '#f4f4f4',
-  wave: '#a9d1ff',
-  stone: '#e6dfcf',
-  door: '#3a2a1a',
-  pole: '#2b2b2b',
-  wall: '#f1dfae',
-  gold: '#f2b134',
-  goldDark: '#b57d14',
-  plank: '#8a5a2b',
+  ink: '#1d1109',
+  meadow: '#8ed068',
+  forest: '#74b85a',
+  hills: '#a4cf6c',
+  mountain: '#b4bd9a',
+  lake: '#4fa6e6',
+  river: '#5ab2ee',
+  tree: '#2f8a3c',
+  trunk: '#7a4a22',
+  hill1: '#c3dc82',
+  hill2: '#aecb6a',
+  rock: '#8f8a86',
+  snow: '#ffffff',
+  wave: '#d2efff',
+  stone: '#f6e7c4',
+  stoneDark: '#e0cc9c',
+  door: '#4a3320',
+  wall: '#f6e7c4',
+  gold: '#f8c33c',
+  goldDark: '#b9770e',
+  plank: '#a8683a',
 };
 
 export const TERRAIN_BG: Record<string, string> = {
@@ -35,164 +37,230 @@ export const TERRAIN_BG: Record<string, string> = {
 };
 
 type Ctx = CanvasRenderingContext2D;
+const LINE = '#3a2413';
 
-/** Draws in grid units: px(ctx, x, y, w, h) fills cells of the 11×11 field. */
-function grid(ctx: Ctx, ox: number, oy: number, size: number) {
+/** A pen that draws in field units: the field is 11 units wide, like the old grid, but the shapes are smooth. */
+function pen(ctx: Ctx, ox: number, oy: number, size: number) {
   const u = size / 11;
-  return (x: number, y: number, w: number, h: number, color: string) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(ox + x * u), Math.round(oy + y * u), Math.ceil(w * u), Math.ceil(h * u));
+  const X = (x: number) => ox + x * u;
+  const Y = (y: number) => oy + y * u;
+  const finish = (fill?: string, line?: string | false) => {
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (line !== false) {
+      ctx.strokeStyle = line ?? LINE;
+      ctx.lineWidth = Math.max(1, u * 0.32);
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
+  };
+  return {
+    u,
+    /** a closed shape through the points; `line: false` leaves it without an outline */
+    shape(pts: number[], fill: string, line?: string | false) {
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i += 2) {
+        if (i === 0) ctx.moveTo(X(pts[i]), Y(pts[i + 1]));
+        else ctx.lineTo(X(pts[i]), Y(pts[i + 1]));
+      }
+      ctx.closePath();
+      finish(fill, line);
+    },
+    rect(x: number, y: number, w: number, h: number, fill: string, line?: string | false) {
+      ctx.beginPath();
+      ctx.rect(X(x), Y(y), w * u, h * u);
+      finish(fill, line);
+    },
+    oval(cx: number, cy: number, rx: number, ry: number, fill: string, line?: string | false) {
+      ctx.beginPath();
+      ctx.ellipse(X(cx), Y(cy), rx * u, ry * u, 0, 0, Math.PI * 2);
+      finish(fill, line);
+    },
+    /** a mound: a curve from the ground up and back down */
+    mound(x0: number, x1: number, base: number, top: number, fill: string, line?: string | false) {
+      ctx.beginPath();
+      ctx.moveTo(X(x0), Y(base));
+      ctx.bezierCurveTo(X(x0 + (x1 - x0) * 0.2), Y(top), X(x1 - (x1 - x0) * 0.2), Y(top), X(x1), Y(base));
+      ctx.closePath();
+      finish(fill, line);
+    },
+    /** a door or window with a round top */
+    arch(x: number, y: number, w: number, h: number, fill: string) {
+      ctx.beginPath();
+      ctx.moveTo(X(x), Y(y + h));
+      ctx.lineTo(X(x), Y(y + w / 2));
+      ctx.arc(X(x + w / 2), Y(y + w / 2), (w / 2) * u, Math.PI, 0);
+      ctx.lineTo(X(x + w), Y(y + h));
+      ctx.closePath();
+      finish(fill, false);
+    },
+    stroke(pts: number[], color: string, width: number) {
+      ctx.beginPath();
+      ctx.moveTo(X(pts[0]), Y(pts[1]));
+      for (let i = 2; i < pts.length; i += 2) ctx.lineTo(X(pts[i]), Y(pts[i + 1]));
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1, width * u);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    },
+    wave(x: number, y: number, w: number, color: string) {
+      ctx.beginPath();
+      ctx.moveTo(X(x), Y(y));
+      ctx.quadraticCurveTo(X(x + w / 4), Y(y - 0.7), X(x + w / 2), Y(y));
+      ctx.quadraticCurveTo(X(x + (w * 3) / 4), Y(y + 0.7), X(x + w), Y(y));
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1, u * 0.4);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    },
   };
 }
 
-function poly(ctx: Ctx, ox: number, oy: number, size: number, color: string, pts: number[]) {
-  const u = size / 11;
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  for (let i = 0; i < pts.length; i += 2) {
-    const x = ox + pts[i] * u;
-    const y = oy + pts[i + 1] * u;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-  ctx.fill();
+/** A round tree with a shadow on the grass, a trunk and a lighter top. */
+function tree(p: ReturnType<typeof pen>, x: number, y: number, r: number): void {
+  p.oval(x, y + r + 1.2, r * 0.9, r * 0.3, 'rgba(0,0,0,0.18)', false);
+  p.rect(x - 0.35, y + r * 0.5, 0.7, r * 0.8 + 0.4, PALETTE.trunk, false);
+  p.oval(x, y, r, r, PALETTE.tree, '#1b5a2b');
+  p.oval(x - r * 0.3, y - r * 0.3, r * 0.45, r * 0.4, '#58b85c', false);
 }
 
 export function drawTerrain(ctx: Ctx, code: string, x: number, y: number, s: number, variant: number): void {
   ctx.fillStyle = TERRAIN_BG[code] ?? PALETTE.meadow;
   ctx.fillRect(x, y, s, s);
-  const px = grid(ctx, x, y, s);
+  // every other field is a shade lighter, so the land does not look like one flat sheet
+  if (variant % 2 === 0) {
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fillRect(x, y, s, s);
+  }
+  const p = pen(ctx, x, y, s);
   switch (code) {
     case 'M':
-      // a few grass tufts so the meadow does not look flat
+      // a few grass tufts and, here and there, a flower
       if (variant % 3 === 0) {
-        px(2, 3, 1, 1, '#5aa828');
-        px(7, 7, 1, 1, '#5aa828');
+        p.stroke([2, 3.6, 2.4, 2.8], '#5fae4a', 0.3);
+        p.stroke([2.6, 3.6, 3, 2.9], '#5fae4a', 0.3);
+        p.stroke([7.4, 7.8, 7.8, 7], '#5fae4a', 0.3);
       } else if (variant % 3 === 1) {
-        px(5, 2, 1, 1, '#7fd040');
-        px(3, 8, 1, 1, '#5aa828');
+        p.stroke([5, 2.8, 5.4, 2], '#5fae4a', 0.3);
+        p.oval(3.2, 8, 0.45, 0.45, variant === 1 ? '#fff6c8' : '#ffd451', false);
       }
       break;
     case 'F':
-      poly(ctx, x, y, s, PALETTE.tree, [3, 1, 5.5, 6, 0.5, 6]);
-      px(2.5, 6, 1, 2, PALETTE.trunk);
-      poly(ctx, x, y, s, PALETTE.tree, [8, 3, 10.5, 8, 5.5, 8]);
-      px(7.5, 8, 1, 2, PALETTE.trunk);
+      tree(p, 3, 3.6, 2.3);
+      tree(p, 8, 4.4, 2);
+      tree(p, 5.2, 7.4, 2.2);
       break;
-    case 'H': {
-      const u = s / 11;
-      ctx.fillStyle = PALETTE.hill1;
-      ctx.beginPath();
-      ctx.moveTo(x + 0.5 * u, y + 8 * u);
-      ctx.quadraticCurveTo(x + 3 * u, y + 3.5 * u, x + 5.5 * u, y + 8 * u);
-      ctx.fill();
-      ctx.fillStyle = PALETTE.hill2;
-      ctx.beginPath();
-      ctx.moveTo(x + 5 * u, y + 9.5 * u);
-      ctx.quadraticCurveTo(x + 7.5 * u, y + 5 * u, x + 10 * u, y + 9.5 * u);
-      ctx.fill();
+    case 'H':
+      p.mound(0.4, 6.4, 8.2, 2.2, PALETTE.hill1, '#8aa94c');
+      p.mound(4.4, 10.6, 9.8, 4.6, PALETTE.hill2, '#8aa94c');
+      p.stroke([2, 5.6, 2.9, 4.6], 'rgba(255,255,255,0.55)', 0.35);
       break;
-    }
     case 'A':
-      poly(ctx, x, y, s, PALETTE.rock, [5.5, 1, 10.5, 10, 0.5, 10]);
-      poly(ctx, x, y, s, PALETTE.snow, [5.5, 1, 7.2, 4, 3.8, 4]);
+      p.shape([0.6, 10, 5.6, 1, 10.6, 10], PALETTE.rock, '#5f5a58');
+      p.shape([5.6, 1, 10.6, 10, 6.6, 10], 'rgba(0,0,0,0.16)', false);
+      p.shape([5.6, 1, 7.5, 4.4, 6.3, 3.8, 5.5, 4.8, 4.6, 3.9, 3.7, 4.4], PALETTE.snow, false);
+      p.shape([0.4, 10.4, 2.6, 6.6, 4.8, 10.4], '#a39d98', '#5f5a58');
       break;
     case 'R':
     case 'L': {
       const shift = variant % 2;
-      px(1 + shift, 3.5, 2, 0.6, PALETTE.wave);
-      px(3 + shift, 4.1, 2, 0.6, PALETTE.wave);
-      px(5 + shift, 3.5, 2, 0.6, PALETTE.wave);
-      px(2 - shift, 7.5, 2, 0.6, PALETTE.wave);
-      px(4 - shift, 8.1, 2, 0.6, PALETTE.wave);
-      px(6 - shift, 7.5, 2, 0.6, PALETTE.wave);
+      p.wave(1.2 + shift, 3.6, 3.6, PALETTE.wave);
+      p.wave(5.6 + shift, 4.6, 3, PALETTE.wave);
+      p.wave(2.6 - shift, 7.8, 3.6, PALETTE.wave);
       break;
     }
   }
 }
 
+/** A castle like the one in the logo: two towers, a keep with a roof and a flag in the kingdom's colour. */
 export function drawCastle(ctx: Ctx, x: number, y: number, s: number, flag: string): void {
-  const px = grid(ctx, x, y, s);
-  px(1, 4, 9, 6, PALETTE.stone);
-  px(1, 2, 2, 2, PALETTE.stone);
-  px(8, 2, 2, 2, PALETTE.stone);
-  px(4, 3, 1, 1, PALETTE.stone);
-  px(6, 3, 1, 1, PALETTE.stone);
-  px(4.5, 7, 2, 3, PALETTE.door);
-  px(5.3, 0, 0.4, 4, PALETTE.pole);
-  px(5.7, 0, 2.5, 1.6, flag);
-  px(1, 10, 9, 0.6, PALETTE.ink);
+  const p = pen(ctx, x, y, s);
+  p.oval(5.5, 10.2, 5, 0.9, 'rgba(0,0,0,0.2)', false);
+  p.stroke([5.5, 2.4, 5.5, 0.3], LINE, 0.3);
+  p.shape([5.5, 0.3, 8.2, 1, 5.5, 1.8], flag, LINE);
+  p.shape([0.8, 10, 0.8, 4, 1.7, 4, 1.7, 4.8, 2.6, 4.8, 2.6, 4, 3.5, 4, 3.5, 10], PALETTE.stone);
+  p.shape([7.5, 10, 7.5, 4, 8.4, 4, 8.4, 4.8, 9.3, 4.8, 9.3, 4, 10.2, 4, 10.2, 10], PALETTE.stoneDark);
+  p.rect(3.5, 6, 4, 4, PALETTE.stone);
+  p.rect(3.9, 3.8, 3.2, 2.4, PALETTE.stone);
+  p.shape([3.3, 4, 5.5, 1.8, 7.7, 4], flag, LINE);
+  p.arch(4.7, 7.4, 1.6, 2.6, PALETTE.door);
+  p.arch(1.8, 6, 0.7, 1.4, PALETTE.door);
+  p.arch(8.5, 6, 0.7, 1.4, PALETTE.door);
 }
 
-/** A vassal's castle: a small banner in the overlord's colour with a gold crown, top-left. */
+/** A vassal's castle: a small round banner in the overlord's colour with a gold crown, top-left. */
 export function drawVassalCrown(ctx: Ctx, x: number, y: number, s: number, overlord: string): void {
-  const px = grid(ctx, x, y, s);
-  px(0, 0, 5.4, 4.2, PALETTE.ink);
-  px(0.4, 0.4, 4.6, 3.4, overlord);
-  px(0.9, 2.1, 3.6, 1.2, PALETTE.gold);
-  px(0.9, 1, 0.8, 1.2, PALETTE.gold);
-  px(2.3, 0.7, 0.8, 1.5, PALETTE.gold);
-  px(3.7, 1, 0.8, 1.2, PALETTE.gold);
+  const p = pen(ctx, x, y, s);
+  p.oval(2.4, 2.4, 2.4, 2.4, overlord, LINE);
+  p.shape([1, 3.4, 0.9, 1.5, 1.8, 2.3, 2.4, 1.1, 3, 2.3, 3.9, 1.5, 3.8, 3.4], PALETTE.gold, PALETTE.goldDark);
 }
 
 export function drawVillage(ctx: Ctx, x: number, y: number, s: number, roof: string): void {
-  const px = grid(ctx, x, y, s);
-  px(1, 5.5, 4, 3.5, PALETTE.wall);
-  poly(ctx, x, y, s, roof, [0.5, 5.5, 3, 3, 5.5, 5.5]);
-  px(2.4, 7, 1.2, 2, PALETTE.trunk);
-  px(6, 6.5, 4, 3, PALETTE.wall);
-  poly(ctx, x, y, s, roof, [5.5, 6.5, 8, 4, 10.5, 6.5]);
+  const p = pen(ctx, x, y, s);
+  p.oval(5.5, 9.6, 5, 0.8, 'rgba(0,0,0,0.18)', false);
+  p.rect(1, 5.6, 4, 3.6, PALETTE.wall);
+  p.shape([0.4, 5.8, 3, 3, 5.6, 5.8], roof, LINE);
+  p.rect(2.4, 7, 1.2, 2.2, PALETTE.trunk, false);
+  p.rect(6, 6.6, 4, 3, PALETTE.wall);
+  p.shape([5.4, 6.8, 8, 4, 10.6, 6.8], roof, LINE);
+  p.rect(8.6, 7.4, 1, 1, '#8fd0f5', false);
 }
 
 export function drawWalls(ctx: Ctx, x: number, y: number, s: number): void {
-  const px = grid(ctx, x, y, s);
-  px(0, 9.6, 11, 1.4, '#9a917e');
-  for (let i = 0; i < 11; i += 2) px(i, 9, 1, 0.6, '#9a917e');
+  const p = pen(ctx, x, y, s);
+  const pts = [0.2, 10.8, 0.2, 9];
+  for (let i = 0.2; i < 10.6; i += 2) pts.push(i + 1, 9, i + 1, 9.6, i + 2, 9.6, i + 2, 9);
+  pts[pts.length - 2] = 10.8;
+  pts.push(10.8, 10.8);
+  p.shape(pts, '#b9b3a6', '#5f5a58');
 }
 
 export function drawMine(ctx: Ctx, x: number, y: number, s: number): void {
-  const px = grid(ctx, x, y, s);
-  px(3, 4, 5, 4, PALETTE.trunk);
-  px(4, 5, 3, 3, PALETTE.ink);
-  px(4.5, 6.5, 2, 1, PALETTE.gold);
-  px(2.5, 3.5, 6, 0.8, PALETTE.plank);
+  const p = pen(ctx, x, y, s);
+  p.mound(1.4, 9.6, 9, 1.6, '#8a6a4a', '#5a3a22');
+  p.arch(3.9, 5, 3.2, 4, '#2a1a10');
+  p.stroke([3.4, 4.9, 7.6, 4.9], PALETTE.plank, 0.8);
+  p.oval(5, 8.2, 0.6, 0.5, PALETTE.gold, false);
+  p.oval(6.1, 8.5, 0.5, 0.4, PALETTE.gold, false);
 }
 
 export function drawBridge(ctx: Ctx, x: number, y: number, s: number): void {
-  const px = grid(ctx, x, y, s);
-  px(0, 4, 11, 3, PALETTE.plank);
-  for (let i = 0.5; i < 11; i += 2) px(i, 4, 0.4, 3, PALETTE.trunk);
-  px(0, 3.4, 11, 0.6, PALETTE.trunk);
-  px(0, 7, 11, 0.6, PALETTE.trunk);
+  const p = pen(ctx, x, y, s);
+  p.rect(0, 3.8, 11, 3.4, PALETTE.plank, false);
+  for (let i = 1.4; i < 11; i += 1.9) p.stroke([i, 4, i, 7], '#6b4420', 0.22);
+  p.stroke([0, 3.7, 11, 3.7], PALETTE.trunk, 0.6);
+  p.stroke([0, 7.3, 11, 7.3], PALETTE.trunk, 0.6);
 }
 
 export function drawRuins(ctx: Ctx, x: number, y: number, s: number): void {
-  const px = grid(ctx, x, y, s);
-  px(2, 5, 1.5, 4, '#a39d8c');
-  px(2, 4, 1.5, 1, '#a39d8c');
-  px(5, 6.5, 1.5, 2.5, '#a39d8c');
-  px(7.5, 7.5, 2, 1.5, '#a39d8c');
-  px(4, 9, 6, 0.6, '#6f6a5c');
-  px(8, 5, 1, 1, PALETTE.gold);
+  const p = pen(ctx, x, y, s);
+  p.oval(5.6, 9.3, 4.2, 0.8, 'rgba(0,0,0,0.18)', false);
+  p.shape([2, 9.2, 2, 4.4, 2.8, 3.8, 3.6, 4.8, 3.6, 9.2], '#c3bdb0', '#6f6a5c');
+  p.shape([5, 9.2, 5, 6.4, 5.8, 6.9, 6.6, 6.2, 6.6, 9.2], '#b3ad9f', '#6f6a5c');
+  p.shape([7.6, 9.2, 7.6, 7.8, 9.6, 7.4, 9.6, 9.2], '#c3bdb0', '#6f6a5c');
+  // something glitters in the stones
+  p.shape([8.4, 3.6, 8.8, 4.8, 10, 5.2, 8.8, 5.6, 8.4, 6.8, 8, 5.6, 6.8, 5.2, 8, 4.8], PALETTE.gold, PALETTE.goldDark);
 }
 
-const LETTER: Record<string, string> = { SPEARMAN: 'S', ARCHER: 'A', KNIGHT: 'K', RAM: 'R', SETTLER: 'V' };
-
-/** An army: a square in the kingdom's colour with the first letter of the unit. */
-export function drawUnit(ctx: Ctx, x: number, y: number, s: number, type: string, color: string, selected: boolean, letters: Record<string, string> = LETTER): void {
-  const inset = Math.round(s * 8 / 44);
-  const size = s - 2 * inset;
-  const border = Math.max(2, Math.round(s * 3 / 44));
-  ctx.fillStyle = selected ? '#ffffff' : PALETTE.ink;
-  ctx.fillRect(x + inset, y + inset, size, size);
+/** An army: a round token in the kingdom's colour with the picture of the unit, as on the 3D map. */
+export function drawUnit(ctx: Ctx, x: number, y: number, s: number, type: string, color: string, selected: boolean): void {
+  const cx = x + s / 2;
+  const cy = y + s / 2;
+  const r = s * 0.33;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + r * 0.95, r * 0.9, r * 0.3, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.fillStyle = color;
-  ctx.fillRect(x + inset + border, y + inset + border, size - 2 * border, size - 2 * border);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `700 ${Math.round(s * 15 / 44)}px Nunito, 'Segoe UI', Arial, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(letters[type] ?? '?', x + s / 2, y + s / 2 + 1);
+  ctx.fill();
+  ctx.lineWidth = Math.max(2, s * 0.07);
+  ctx.strokeStyle = selected ? '#ffffff' : LINE;
+  ctx.stroke();
+  drawUnitIcon(ctx, type as UnitType, cx, cy, r * 0.62, inkOn(color));
 }
 
 /** Readable text colour on a kingdom colour (the yellow stag needs dark letters). */
