@@ -244,7 +244,10 @@ public class RoomService {
         return problems;
     }
 
-    /** The child says "I'm done". When every child who is here is ready, the turn ends at once. */
+    /**
+     * The child says "I'm done". When every child who is here is ready, the turn ends at once.
+     * With "end when most are done" most of them is enough, or half of them cut the turn short ({@link RoomSettings#early}).
+     */
     public void ready(String code, String token, boolean isReady) {
         Room room = room(code);
         boolean endNow;
@@ -259,6 +262,23 @@ public class RoomService {
                 room.ready.remove(kingdom);
             }
             endNow = allReady(room);
+            if (!endNow) {
+                int players = 0;
+                int done = 0;
+                for (Kingdom k : room.game.state().kingdoms.values()) {
+                    if (k.isHuman() && !k.autopilot) {
+                        players++;
+                        if (room.ready.contains(k.id)) {
+                            done++;
+                        }
+                    }
+                }
+                switch (room.record.settings.early(done, players)) {
+                    case END -> endNow = true;
+                    case SHORTEN -> shorten(room, turn);
+                    case NONE -> { }
+                }
+            }
         }
         fire(room, Change.READY);
         if (endNow) {
@@ -328,14 +348,44 @@ public class RoomService {
     }
 
     private void startTurnClock(Room room) {
+        room.shortened = false;
         int seconds = room.record.settings.secondsForTurn(room.game.state().turn);
         if (seconds <= 0) {
             room.turnEndsAt = null;
             return;
         }
-        room.turnEndsAt = System.currentTimeMillis() + seconds * 1000L;
+        room.turnStartedAt = System.currentTimeMillis();
+        scheduleTurnEnd(room, room.turnStartedAt + seconds * 1000L);
+    }
+
+    /**
+     * Half of the children are done (an even number of them play): a quarter of the turn's full length is cut off.
+     * A turn that has already run longer than that keeps a few seconds, so nobody's last click is lost without warning.
+     * Once per turn: pressing Ready and taking it back does not cut again. Call while holding the room's lock.
+     */
+    private void shorten(Room room, int turn) {
+        if (room.shortened || room.turnEndsAt == null) {
+            return;
+        }
+        room.shortened = true;
+        long full = room.record.settings.secondsForTurn(turn) * 1000L;
+        long now = System.currentTimeMillis();
+        long endsAt = Math.max(room.turnStartedAt + Math.round(full * (1 - RoomSettings.SHORTEN_BY)),
+                now + RoomSettings.SHORTEN_LEAVES_AT_LEAST_SECONDS * 1000L);
+        if (endsAt < room.turnEndsAt) {
+            if (room.timer != null) {
+                room.timer.cancel(false);
+            }
+            scheduleTurnEnd(room, endsAt);
+        }
+    }
+
+    /** Call while holding the room's lock: the current turn ends at {@code endsAt} unless something ends it sooner. */
+    private void scheduleTurnEnd(Room room, long endsAt) {
+        room.turnEndsAt = endsAt;
         int turn = room.game.state().turn;
         long run = ++room.clockRun;
+        long delay = Math.max(0, endsAt - System.currentTimeMillis());
         room.timer = clock.schedule(() -> {
             try {
                 synchronized (room) {
@@ -348,7 +398,7 @@ public class RoomService {
             } catch (RuntimeException e) {
                 log.error("Turn end failed in room {}", room.code(), e);
             }
-        }, seconds, TimeUnit.SECONDS);
+        }, delay, TimeUnit.MILLISECONDS);
     }
 
     private static void stopTurnClock(Room room) {
@@ -358,6 +408,7 @@ public class RoomService {
             room.timer = null;
         }
         room.turnEndsAt = null;
+        room.shortened = false;
     }
 
     // ------------------------------------------------------------------ freezing a game

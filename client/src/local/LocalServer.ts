@@ -1,6 +1,6 @@
 import * as engine from 'kc-engine';
 import type { ServerMessage } from '../api';
-import { secondsForTurn, TURN_LENGTHS } from '../game/turnClock';
+import { early, secondsForTurn, shortenedEnd, TURN_LENGTHS } from '../game/turnClock';
 import type { Controller, GameState, Lobby, Order, Problem, RoomSettings, Rules, Seat, Status } from '../types';
 
 /**
@@ -48,6 +48,8 @@ let rulesCache: Rules | null = null;
 let room: RoomRecord | null = null;
 let ready = new Set<string>();
 let turnEndsAt: number | undefined;
+let turnStartedAt = 0;
+let shortened = false;
 let timer: number | undefined;
 let loaded = false;
 const listeners = new Set<Listener>();
@@ -151,6 +153,8 @@ function stateView(r: RoomRecord, me: string | null): GameState {
     turnSeconds: secondsForTurn(r.settings.turnSeconds, v.turn),
     ready: [...ready],
     paused: !!r.paused,
+    endWhenMostDone: !!r.settings.endWhenMostDone,
+    shortened,
     ...(r.paused && r.pausedBy ? { pausedBy: r.pausedBy } : {}),
   };
 }
@@ -167,21 +171,36 @@ function fire(change: 'view' | 'ready'): void {
   // a moment later, like a message arriving over the network, so the screen never updates mid-click
   window.setTimeout(() => {
     for (const l of listeners) {
-      l.send(change === 'view' ? viewFor(l) : { type: 'ready', ready: [...ready] });
+      l.send(change === 'view' ? viewFor(l) : { type: 'ready', ready: [...ready], turnEndsAt, shortened });
     }
   }, 0);
 }
 
 function startClock(): void {
   window.clearTimeout(timer);
+  shortened = false;
   const seconds = secondsForTurn(room!.settings.turnSeconds, engine.turn());
   if (seconds <= 0) {
     turnEndsAt = undefined;
     return;
   }
-  turnEndsAt = Date.now() + seconds * 1000;
+  turnStartedAt = Date.now();
+  scheduleEnd(turnStartedAt + seconds * 1000);
+}
+
+function scheduleEnd(endsAt: number): void {
+  window.clearTimeout(timer);
+  turnEndsAt = endsAt;
   const turn = engine.turn();
-  timer = window.setTimeout(() => endTurn(turn), seconds * 1000);
+  timer = window.setTimeout(() => endTurn(turn), Math.max(0, endsAt - Date.now()));
+}
+
+/** Half of an even number of children are done: a quarter of the turn is cut off, once per turn, like the server. */
+function shorten(): void {
+  if (shortened || turnEndsAt === undefined) return;
+  shortened = true;
+  const endsAt = shortenedEnd(turnStartedAt, secondsForTurn(room!.settings.turnSeconds, engine.turn()), Date.now());
+  if (endsAt < turnEndsAt) scheduleEnd(endsAt);
 }
 
 function endTurn(turn: number): void {
@@ -227,7 +246,7 @@ export const localApi = {
       hostToken: token(),
       seed: Math.floor(Math.random() * 2 ** 52),
       status: 'LOBBY',
-      settings: { ...settings, emptySeatLevel },
+      settings: { ...settings, emptySeatLevel, endWhenMostDone: !!settings.endWhenMostDone },
       players: [],
       turns: [],
       rulesVersion: RULES_VERSION,
@@ -319,9 +338,12 @@ export class LocalConnection {
       engine.markPresent(k);
       if (isReady) ready.add(k);
       else ready.delete(k);
-      const waiting = (JSON.parse(engine.waitingFor()) as string[]).filter((x) => !ready.has(x));
+      const players = JSON.parse(engine.waitingFor()) as string[];
+      const waiting = players.filter((x) => !ready.has(x));
+      const rule = early(!!r.settings.endWhenMostDone, r.settings.turnSeconds, players.length - waiting.length, players.length);
+      if (rule === 'shorten') shorten();
       fire('ready');
-      if (waiting.length === 0) endTurn(turn);
+      if (waiting.length === 0 || rule === 'end') endTurn(turn);
     });
   }
 
@@ -345,6 +367,7 @@ export class LocalConnection {
       if (paused) {
         window.clearTimeout(timer);
         turnEndsAt = undefined;
+        shortened = false;
         const orders = JSON.parse(engine.humanOrders()) as Record<string, Order[]>;
         r.paused = true;
         r.pausedBy = p ? kingdomOfSeat(p.seat) : 'host';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TURN_SECONDS, longestGameMinutes, secondsForTurn, TURN_LENGTHS, WARMUP_TURNS } from '../src/game/turnClock';
+import { DEFAULT_TURN_SECONDS, early, longestGameMinutes, secondsForTurn, shortenedEnd, TURN_LENGTHS, WARMUP_TURNS } from '../src/game/turnClock';
 
 describe('turn clock', () => {
   it('gives the first ten turns half as much time again', () => {
@@ -27,5 +27,33 @@ describe('turn clock', () => {
     const m = java.match(/TURN_LENGTHS = List\.of\(([^)]*)\)/);
     expect(m).not.toBeNull();
     expect(m![1].split(',').map((x) => Number(x.trim()))).toEqual(TURN_LENGTHS);
+  });
+});
+
+describe('end the turn when most are done', () => {
+  it('does nothing when the option is off', () => {
+    expect(early(false, 30, 2, 3)).toBe('none');
+    expect(early(false, 30, 2, 4)).toBe('none');
+  });
+
+  it('ends the turn when most of an odd number are done', () => {
+    expect(early(true, 30, 1, 3)).toBe('none');
+    expect(early(true, 30, 2, 3)).toBe('end');
+    expect(early(true, 30, 2, 5)).toBe('none');
+    expect(early(true, 30, 3, 5)).toBe('end');
+    expect(early(true, 0, 2, 3)).toBe('end');
+  });
+
+  it('cuts the turn short when half of an even number are done', () => {
+    expect(early(true, 30, 1, 4)).toBe('none');
+    expect(early(true, 30, 2, 4)).toBe('shorten');
+    expect(early(true, 30, 1, 2)).toBe('shorten');
+    expect(early(true, 0, 2, 4)).toBe('none');
+    expect(early(true, 30, 0, 0)).toBe('none');
+  });
+
+  it('cuts a quarter of the full turn, leaving at least 5 s', () => {
+    expect(shortenedEnd(0, 90, 10_000)).toBe(67_500);
+    expect(shortenedEnd(0, 45, 40_000)).toBe(45_000);
   });
 });

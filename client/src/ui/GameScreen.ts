@@ -3,7 +3,7 @@ import { append, h, word } from '../dom';
 import { hasKey, t, type Key } from '../i18n';
 import { MapCanvas, type Overlay } from '../game/MapCanvas';
 import {
-  attackSupport, attackTerrain, buildOptions, buildingCost, distance, goldCost, improvementAt, key, nearestVillageSpot, neighbours, payback, reachable, samePos,
+  attackBlock, attackSupport, attackTerrain, castleStillProtected, buildOptions, buildingCost, distance, goldCost, improvementAt, key, nearestVillageSpot, neighbours, payback, reachable, samePos,
   ordersAllowed, terrainAt, territory, unitRule, villageSpot,
   surrenderAsk,
 } from '../game/rules';
@@ -13,7 +13,8 @@ import { keepInside, placeCard } from '../game/sheetPlace';
 import { greeted, INTRO, markGreeted, TOUR, Tutorial, tutorialSeen } from './Tutorial';
 import { grosikSvg } from './grosik';
 import { avatarSvg, avatarWho } from '../game/avatars';
-import { clock, eventText, happinessText, kingdomName, ledgerText, PALACE_NEWS, palaceMark, orderText, placeName, playerLabel, season, setRealms, vassalNews } from '../game/text';
+import { placeOf, race, standings } from '../game/standings';
+import { clock, eventText, happinessText, kingdomName, ledgerText, niceParams, PALACE_NEWS, palaceMark, orderText, placeName, playerLabel, season, setRealms, vassalNews } from '../game/text';
 import type {
   BuildingType, ChronicleEvent, GameState, KingdomView, Order, Pos, ProposalView, Problem, Rules, SettlementView, TaxRate, TreatyType,
   UnitType, UnitView,
@@ -154,6 +155,8 @@ export class GameScreen {
         const before = this.state?.turn;
         const was = this.me();
         const old = was ? { gold: was.gold ?? 0, food: was.food ?? 0 } : undefined;
+        // everyone's prestige before the turn, so the new-turn card can say who climbed and who fell
+        const prestigeBefore = this.state ? Object.fromEntries(this.state.kingdoms.map((k) => [k.id, k.prestige])) : undefined;
         this.host = !!m.host;
         this.state = m.state;
         setRealms(m.state.kingdoms);
@@ -170,7 +173,7 @@ export class GameScreen {
             this.intro?.remove();
             this.intro = undefined;
             this.backToMap();
-            if (old && this.me()) this.showSummary(old);
+            if (old && this.me()) this.showSummary(old, prestigeBefore);
           }
         }
         if (before === undefined) this.fitMap();
@@ -188,7 +191,12 @@ export class GameScreen {
         return;
       }
       case 'ready':
-        if (this.state) this.state.ready = m.ready;
+        if (this.state) {
+          this.state.ready = m.ready;
+          // "end when most are done" may have just moved the end of the turn closer
+          if (m.turnEndsAt) this.state.turnEndsAt = m.turnEndsAt;
+          this.state.shortened = !!m.shortened;
+        }
         this.render();
         return;
       case 'ordersOk':
@@ -238,23 +246,6 @@ export class GameScreen {
 
   private settlementAt(p: Pos): SettlementView | undefined {
     return this.state?.settlements.find((s) => samePos(s.pos, p));
-  }
-
-  /** Overlord and vassal are at peace (rules version 8): no attacks between them. */
-  private vassalPeace(other: string): boolean {
-    if (!this.rules.balance.vassalPeace) return false;
-    const me = this.me();
-    const them = this.state?.kingdoms.find((k) => k.id === other);
-    return !!me && (me.overlord === other || them?.overlord === me.id);
-  }
-
-  private allies(): Set<string> {
-    const me = this.state?.me;
-    const out = new Set<string>();
-    for (const tr of this.state?.treaties ?? []) {
-      if (tr.type === 'ALLIANCE' && (tr.a === me || tr.b === me)) out.add(tr.a === me ? tr.b : tr.a);
-    }
-    return out;
   }
 
   /**
@@ -608,18 +599,66 @@ export class GameScreen {
   }
 
   private attackTargets(u: UnitView): Set<string> {
-    const s = this.state!;
-    const friends = this.allies();
-    const from = this.unitEnd(u);
     const out = new Set<string>();
     if (u.type === 'SETTLER') return out;
-    for (const p of neighbours(from, s.map)) {
-      const enemy = this.unitAt(p);
-      const place = this.settlementAt(p);
-      const foe = (owner?: string) => !!owner && owner !== s.me && !friends.has(owner) && !this.vassalPeace(owner);
-      if ((enemy && foe(enemy.owner)) || (!enemy && place && foe(place.owner))) out.add(key(p));
+    for (const p of this.foreignNeighbours(u)) {
+      if (!attackBlock(this.rules, this.state!, p)) out.add(key(p));
     }
     return out;
+  }
+
+  /** On a foreign army's or settlement's card: why it cannot be attacked now (the vassal card says so already). */
+  private whyNoAttack(p: Pos): HTMLElement | null {
+    const block = attackBlock(this.rules, this.state!, p);
+    if (block && block.key !== 'why.vassal') return h('p', { class: 'small why-no-attack' }, t('sel.noAttackNow', { why: t(block.key, niceParams(block.params)) }));
+    const place = this.settlementAt(p);
+    if (!block && place && castleStillProtected(this.rules, this.state!, p)) {
+      return h('p', { class: 'small why-no-attack' }, t('sel.guardOnly', { what: placeName(place.name), lastTurn: this.rules.balance.castleProtectedUntilTurn }));
+    }
+    return null;
+  }
+
+  /**
+   * A field an army may be sent to: no army stands there, and it is not someone's settlement the army may not
+   * take now (a protected castle, a town at peace; an ally's town is fine). Walking there would only stop the army at the gate, so a
+   * click on such a town shows its card with the reason instead.
+   */
+  private mayWalkTo(p: Pos): boolean {
+    if (this.unitAt(p)) return false;
+    const place = this.settlementAt(p);
+    if (!place || place.owner === this.state!.me) return true;
+    // an ally's town lets the army in (TurnResolver.mayEnter)
+    const block = attackBlock(this.rules, this.state!, p);
+    return !block || block.key === 'why.ally';
+  }
+
+  /** Fields next to where the army ends its walk with someone else's army or settlement on them. */
+  private foreignNeighbours(u: UnitView): Pos[] {
+    const s = this.state!;
+    return neighbours(this.unitEnd(u), s.map).filter((p) => {
+      const owner = this.unitAt(p)?.owner ?? this.settlementAt(p)?.owner;
+      return !!owner && owner !== s.me;
+    });
+  }
+
+  /**
+   * Under an army's card: the neighbours it may not attack this turn, each with the reason (castles protected,
+   * the opening peace, a pact...), so a child standing next to an enemy town knows why nothing lights up.
+   */
+  private attackNotes(u: UnitView): HTMLElement | null {
+    const s = this.state!;
+    const lines: HTMLElement[] = [];
+    for (const p of this.foreignNeighbours(u)) {
+      const block = attackBlock(this.rules, s, p);
+      const place = this.settlementAt(p);
+      const what = place ? placeName(place.name) : t(`u.${this.unitAt(p)!.type}`);
+      if (block) {
+        lines.push(h('li', {}, t('sel.cannotAttack', { what, why: t(block.key, niceParams(block.params)) })));
+      } else if (place && castleStillProtected(this.rules, s, p)) {
+        lines.push(h('li', {}, t('sel.guardOnly', { what, lastTurn: this.rules.balance.castleProtectedUntilTurn })));
+      }
+    }
+    return lines.length ? h('ul', { class: 'small attack-notes' }, ...lines) : null;
   }
 
   // ------------------------------------------------------------------ map clicks
@@ -638,7 +677,7 @@ export class GameScreen {
           return;
         }
         const path = paths.get(key(p));
-        if (path && !this.unitAt(p)) {
+        if (path && this.mayWalkTo(p)) {
           this.setOrder((o) => (o.order === 'move' || o.order === 'attack') && o.unitId === u.id, { order: 'move', unitId: u.id, path });
           return;
         }
@@ -723,7 +762,7 @@ export class GameScreen {
     if (!this.barOpen) {
       // one slim row: the turn, the clock, and the child's own gold, food, mood and place
       const me = this.me();
-      const ranking = [...s.kingdoms].sort((a, c) => c.prestige - a.prestige);
+      const all = s.kingdoms.map((k) => k.prestige);
       this.header.append(
         h('div', { class: 'logo' }, castleIcon()),
         h('span', { class: 'mini', title: t('game.turnOf', { season: season(s.turn), turn: s.turn, max: s.maxTurns }) },
@@ -737,7 +776,7 @@ export class GameScreen {
           h('span', { class: 'mini', title: t('w.food') }, '🍖 ', h('b', {}, String(me.food ?? 0))),
           h('span', { class: 'mini', title: `${t('w.mood')}: ${t(`mood.${me.mood}`)}` }, moodFace(me.mood),
             me.happiness !== undefined ? h('b', {}, ` ${signed(me.happiness)}`) : null),
-          h('span', { class: 'mini', title: t('goal.title') }, '🏆 ', h('b', {}, `${ranking.findIndex((k) => k.id === me.id) + 1}/${s.kingdoms.length}`)),
+          h('span', { class: 'mini', title: t('goal.title') }, '🏆 ', h('b', {}, `${placeOf(me.prestige, all)}/${s.kingdoms.length}`)),
         ] : []),
         h('span', { class: 'spacer' }),
         ...(this.online ? [] : [h('div', { class: 'offline' }, t('game.offline'))]),
@@ -799,7 +838,7 @@ export class GameScreen {
           const paths = reachable(s, u, unitRule(this.rules, u.type).move);
           overlay.reach = new Set([...paths.keys()].filter((k) => {
             const [x, y] = k.split(',').map(Number);
-            return !this.unitAt({ x, y });
+            return this.mayWalkTo({ x, y });
           }));
           overlay.targets = this.attackTargets(u);
         }
@@ -927,7 +966,10 @@ export class GameScreen {
       const owner = s.kingdoms.find((k) => k.id === st.owner);
       const note = owner?.overlord === me.id ? (owner.surrendered ? 'sel.surrenderedVassalPlace' : 'sel.vassalPlace')
         : me.overlord === st.owner ? (me.surrendered ? 'sel.surrenderedOverlordPlace' : 'sel.overlordPlace') : 'sel.notYours';
-      parchment.append(h('p', {}, t(note, { name: kingdomName(st.owner) })), this.nothingHere());
+      parchment.append(h('p', {}, t(note, { name: kingdomName(st.owner) })));
+      const why = this.whyNoAttack(st.pos);
+      if (why) parchment.append(why);
+      parchment.append(this.nothingHere());
       return parchment;
     }
     const step = this.idea();
@@ -1061,6 +1103,8 @@ export class GameScreen {
       box.append(h('div', { class: 'small' }, t(`ut.${u.type}` as Key)));
     }
     if (u.owner !== s.me) {
+      const why = this.whyNoAttack(u.pos);
+      if (why) box.append(why);
       box.append(this.nothingHere());
       return box;
     }
@@ -1074,7 +1118,11 @@ export class GameScreen {
       box.append(h('p', { class: 'suggested-text' }, `★ ${t('adv.clickDest')}`));
     }
     box.append(h('p', { class: 'small' }, t('sel.moveHint')));
-    if (u.type !== 'SETTLER') box.append(h('p', { class: 'small' }, t('sel.attackHint')));
+    if (u.type !== 'SETTLER') {
+      box.append(h('p', { class: 'small' }, t('sel.attackHint')));
+      const notes = this.attackNotes(u);
+      if (notes) box.append(notes);
+    }
     const planned = this.draft.some((o) => (o.order === 'move' || o.order === 'attack') && o.unitId === u.id);
     if (planned) {
       box.append(h('button', {
@@ -1586,7 +1634,7 @@ export class GameScreen {
     const me = this.me()!;
     const b = this.rules.balance;
     const ranking = [...s.kingdoms].sort((a, c) => c.prestige - a.prestige);
-    const rank = ranking.findIndex((k) => k.id === me.id) + 1;
+    const rank = placeOf(me.prestige, ranking.map((k) => k.prestige));
     const left = Math.max(0, s.maxTurns - s.turn + 1);
     return h('details', { class: 'goal' },
       h('summary', {},
@@ -1603,7 +1651,7 @@ export class GameScreen {
   }
 
   /** After a turn: gold and food before and after, where the gold went, and what happened to the child's kingdom. */
-  private showSummary(old: { gold: number; food: number }): void {
+  private showSummary(old: { gold: number; food: number }, prestigeBefore?: Record<string, number>): void {
     const s = this.state!;
     const me = this.me()!;
     const r = s.report;
@@ -1636,6 +1684,7 @@ export class GameScreen {
     this.summary = h('div', { class: 'tut dim', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('sum.title', { n: r?.turn ?? s.turn - 1 }) },
       h('div', { class: 'tut-card middle summary' },
         h('div', { class: 'title' }, t('sum.title', { n: r?.turn ?? s.turn - 1 })),
+        this.raceView(me.id, prestigeBefore),
         change('w.gold', old.gold, me.gold ?? 0),
         change('w.food', old.food, me.food ?? 0),
         r && r.ledger.length ? h('details', { class: 'sum-money' }, h('summary', {}, t('sum.money')),
@@ -1654,6 +1703,45 @@ export class GameScreen {
     document.body.append(this.summary);
     window.addEventListener('keydown', onKey);
     next.focus();
+  }
+
+  /**
+   * The race for the crown on the new-turn card: the child's place, what changed since the last turn, the first
+   * three kingdoms (and the child's own row when further down), and how much prestige the next place up needs.
+   */
+  private raceView(me: string, before?: Record<string, number>): HTMLElement | null {
+    const s = this.state!;
+    const all = standings(s.kingdoms, before);
+    const view = race(all, me);
+    if (!view) return null;
+    const byId = new Map(s.kingdoms.map((k) => [k.id, k]));
+    const left = Math.max(0, s.maxTurns - s.turn + 1);
+    const moved = view.me.moved ?? 0;
+    const row = (st: typeof view.me) => {
+      const k = byId.get(st.id)!;
+      const mine = st.id === me;
+      return h('li', { class: mine ? 'me-row' : '' },
+        h('span', { class: 'race-place' }, `${st.rank}.`),
+        h('span', { class: 'dot', style: `background:${k.color}` }),
+        h('span', { class: 'race-name' }, kingdomName(k.id), mine ? ` (${t('race.you')})` : '', palaceMark(k, this.rules.balance.palaceInstallments)),
+        h('b', { class: 'race-points' }, String(st.prestige)),
+        h('span', { class: `race-gain ${(st.gain ?? 0) > 0 ? 'good-dark' : (st.gain ?? 0) < 0 ? 'bad' : 'muted-dark'}` },
+          st.gain === undefined ? '' : signed(st.gain)));
+    };
+    const hint = view.me.rank === 1
+      ? (view.tie ? t('race.tieFirst') : view.lead > 0 ? t('race.lead', { n: view.lead }) : '')
+      : t('race.toNext', { n: view.toNext });
+    return h('div', { class: 'sum-race', role: 'group', 'aria-label': t('race.title') },
+      h('div', { class: 'race-head' },
+        h('span', { class: 'race-title' }, `🏆 ${t('race.title')}`),
+        h('span', { class: 'small muted-dark' }, t('race.left', { left }))),
+      h('div', { class: 'race-me' },
+        h('b', {}, t('race.place', { rank: view.me.rank, all: s.kingdoms.length })),
+        moved > 0 ? h('span', { class: 'race-move good-dark' }, ` ▲ ${t('race.up', { n: moved })}`) : null,
+        moved < 0 ? h('span', { class: 'race-move bad' }, ` ▼ ${t('race.down', { n: -moved })}`) : null),
+      h('ol', { class: 'race-list' }, ...view.rows.slice(0, view.gap ? -1 : undefined).map(row),
+        ...(view.gap ? [h('li', { class: 'race-gap', 'aria-hidden': 'true' }, '…'), row(view.me)] : [])),
+      hint ? h('p', { class: 'small race-hint' }, hint) : null);
   }
 
   /** While the game is frozen: a card over everything that says who froze it, with the button to carry on. */
@@ -1695,6 +1783,10 @@ export class GameScreen {
       onclick: () => this.conn.ready(!ready),
     }, ready ? t('game.notReady') : solo ? t('game.endTurn') : word('w.ready'),
     solo ? null : h('span', { class: 'small' }, ` (${t('game.readyCount', { n: readyCount, all: humans.length })})`)));
+    if (!solo && s.endWhenMostDone) {
+      box.append(h('p', { class: 'small muted most-done', 'aria-live': 'polite' },
+        t(s.shortened ? 'game.mostDoneShortened' : 'game.mostDoneHint')));
+    }
     // alone against the computer, "End turn" already ends it: a second button would only confuse
     if (this.host && !solo) box.append(h('button', { class: 'btn', onclick: () => this.conn.endTurn() }, t('game.hostEnd')));
     return box;

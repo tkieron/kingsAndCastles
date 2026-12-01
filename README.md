@@ -29,6 +29,17 @@ A turn is resolved in fixed phases, so the result never depends on who clicked f
 
 All economic numbers are in `Balance.java`.
 
+When an attack cannot happen, the game says why. No attacks in the opening peace (`peaceTurns`), against a pact
+or alliance partner, or between overlord and vassal; an empty castle cannot be taken until `castleProtectedUntilTurn`
+(a guard in it can still be beaten, but the army stays out). The map does not offer such a town as a target, the
+army's card and the town's card give the reason, and the Chronicle says "at peace" or "castles are protected"
+instead of "nobody was there".
+
+A game has exactly one winner (`turn/Scoring.java`): whoever first rules four kingdoms, or else the most prestige
+after the last turn. Allies do not share the win. A tie in prestige goes to more gold, then more settlements, then
+the earlier seat, and the end screen says it was a tie. Rooms replay their orders on load, so older games get one
+winner too.
+
 A battle (`turn/Combat.java`): attack + 2 when strong against the defender (+6 for a Ram against walls) + support +
 dice 1–6, against defense + 1 on forest or hills + 3 behind walls + dice 1–6; a tie goes to the defender. Support
 (rules version 4): every other fighting army of the attacker standing next to the defender adds +1, at most +2.
@@ -88,6 +99,14 @@ while the children are still learning what to do (`RoomSettings.secondsForTurn`,
 A turn also ends as soon as every child is ready, and resolving it takes well under a second, so the clock is the
 upper bound: a 60-turn game with the default 30 s lasts at most 10 × 45 s + 50 × 30 s = 32.5 minutes, with 45 s at
 most 49 minutes. The lobby shows this upper bound under the two choices.
+
+"End the turn when most players are done" is a checkbox under the two choices, on for a new game (rooms created
+without it, e.g. through the API or saved earlier, have it off). It keeps the chosen turn length and only counts
+children who play (computer kings and children the computer took over do not count). With an odd number of them, more
+than half pressing Ready ends the turn at once, clock or no clock. With an even number, half of them pressing Ready
+cuts a quarter off the turn's full length (90 s becomes 67.5 s from the start of the turn), but always leaves at least
+5 seconds; this happens once per turn and a freeze gives the turn its full time again. Everyone ready ends the turn as
+before (`RoomSettings.early`, `client/src/game/turnClock.ts`).
 
 ### Freezing a game
 

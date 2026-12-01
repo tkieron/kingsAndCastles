@@ -66,6 +66,8 @@ public final class Views {
                         ReportView report,
                         boolean paused,
                         String pausedBy,
+                        boolean endWhenMostDone, // the turn ends when most children are done (RoomSettings.early)
+                        boolean shortened,       // ... and half of them already cut this turn short
                         // this game's rules allow demanding surrender (rules version 9 and later)
                         boolean surrender) {
     }

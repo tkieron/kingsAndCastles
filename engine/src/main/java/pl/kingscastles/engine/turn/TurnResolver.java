@@ -419,6 +419,17 @@ public final class TurnResolver {
         return !st.castle || s.turn > b.castleProtectedUntilTurn;
     }
 
+    /** A castle may not be taken in the first turns of the game ({@code castleProtectedUntilTurn}). */
+    private boolean castleProtected(Settlement st) {
+        return st.castle && s.turn <= b.castleProtectedUntilTurn;
+    }
+
+    /** Tells the attacker why its army did not walk into the castle, instead of "nobody was there". */
+    private void castleProtectedEvent(Unit att, Settlement st) {
+        event(ATTACK, "chronicle.attackCastleProtected", List.of(att.owner), "castle", st.name,
+                "lastTurn", b.castleProtectedUntilTurn);
+    }
+
     private void stop(Integer id, Map<Integer, Pos> want, Map<Integer, Deque<Pos>> paths) {
         want.remove(id);
         Deque<Pos> p = paths.get(id);
@@ -491,13 +502,23 @@ public final class TurnResolver {
                 Combat.Result r = Combat.attack(s, att, def, rnd);
                 battleEvent(ATTACK, "chronicle.battle", r);
                 kill(r.loserId(), null, null);
-                if (r.attackerWins() && place.isPresent() && mayEnter(att.owner, place.get())
-                        && !place.get().owner.equals(att.owner)) {
-                    att.pos = a.target();
+                if (r.attackerWins() && place.isPresent() && !place.get().owner.equals(att.owner)) {
+                    if (mayEnter(att.owner, place.get())) {
+                        att.pos = a.target();
+                    } else if (castleProtected(place.get())) {
+                        castleProtectedEvent(att, place.get());
+                    }
                 }
-            } else if (place.isPresent() && !place.get().owner.equals(att.owner) && mayEnter(att.owner, place.get())
-                    && s.hostile(att.owner, place.get().owner)) {
-                att.pos = a.target();
+            } else if (place.isPresent() && !place.get().owner.equals(att.owner)) {
+                Settlement st = place.get();
+                if (!s.hostile(att.owner, st.owner)) {
+                    // the opening peace, a pact, an alliance, or overlord and vassal
+                    event(ATTACK, "chronicle.attackAtPeace", List.of(att.owner), "target", st.owner);
+                } else if (mayEnter(att.owner, st)) {
+                    att.pos = a.target();
+                } else {
+                    castleProtectedEvent(att, st);
+                }
             } else {
                 event(ATTACK, "chronicle.attackNothing", List.of(att.owner), "unit", att.type);
             }

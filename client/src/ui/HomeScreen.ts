@@ -21,6 +21,14 @@ function gameLength(turnSel: HTMLSelectElement, turnsSel: HTMLSelectElement): HT
   return el;
 }
 
+/** "End the turn when most children are done": on for a new game, the chosen turn length stays as it is. */
+function mostDoneField(): { el: HTMLElement; box: HTMLInputElement } {
+  const box = h('input', { type: 'checkbox', checked: true }) as HTMLInputElement;
+  const el = h('label', { class: 'check-row' }, box,
+    h('span', { class: 'col' }, t('home.mostDone'), h('span', { class: 'small muted-dark' }, t('home.mostDoneHint'))));
+  return { el, box };
+}
+
 const LEVELS: Controller[] = ['HUMAN', 'AI_BEGINNER', 'AI_ADVANCED', 'AI_PRO'];
 const DEFAULT_SEATS: Controller[] = ['HUMAN', 'HUMAN', 'HUMAN', 'AI_PRO', 'AI_BEGINNER', 'AI_ADVANCED', 'AI_ADVANCED'];
 /** How long a game can be, in turns. The server takes 10 to 90 (older rooms were shorter). */
@@ -142,6 +150,7 @@ export function homeScreen(rules: Rules | null, go: (seat: Seat) => void, relang
     ...LEVELS.map((l) => h('option', { value: l, selected: l === c }, t(`ctl.${l}`)))));
   const emptySel = h('select', { class: 'input', 'aria-label': t('lobby.emptyLevel') },
     ...LEVELS.slice(1).map((l) => h('option', { value: l }, t(`ctl.${l}`))));
+  const mostDone = mostDoneField();
   const kingdoms = rules?.kingdoms ?? [];
   const create = h('form', {
     class: 'card-light col gap',
@@ -154,6 +163,7 @@ export function homeScreen(rules: Rules | null, go: (seat: Seat) => void, relang
           maxTurns: Number(turnsSel.value),
           seats: seatSels.map((s) => s.value as Controller),
           emptySeatLevel: emptySel.value as Controller,
+          endWhenMostDone: mostDone.box.checked,
         });
         const seat = { code: r.code, hostToken: r.hostToken };
         saveSeat(seat);
@@ -166,6 +176,7 @@ export function homeScreen(rules: Rules | null, go: (seat: Seat) => void, relang
   h('h2', {}, t('home.create')),
   h('div', { class: 'row wrap' }, h('label', { class: 'col' }, t('home.turnLength'), turnSel), h('label', { class: 'col' }, t('home.turns'), turnsSel)),
   gameLength(turnSel, turnsSel),
+  mostDone.el,
   h('div', { class: 'seats' }, ...seatSels.map((sel, i) => {
     const k = kingdoms[i];
     return h('div', { class: 'row' },
