@@ -3,7 +3,7 @@ import { append, h, word } from '../dom';
 import { t, type Key } from '../i18n';
 import { MapCanvas, type Overlay } from '../game/MapCanvas';
 import {
-  buildOptions, buildingCost, distance, goldCost, improvementAt, key, nearestVillageSpot, neighbours, payback, reachable, samePos,
+  attackSupport, buildOptions, buildingCost, distance, goldCost, improvementAt, key, nearestVillageSpot, neighbours, payback, reachable, samePos,
   ordersAllowed, terrainAt, territory, unitRule, villageSpot,
 } from '../game/rules';
 import { addToMove, advise, countedOrders, kindOf, KINDS, moveOf, saving, type Kind, type Step } from '../game/advisor';
@@ -581,6 +581,13 @@ export class GameScreen {
     });
   }
 
+  /** "(support +1)" after a planned attack in the list, so the child sees why friends next to the enemy help. */
+  private supportNote(o: Order): string {
+    if (o.order !== 'attack') return '';
+    const n = attackSupport(this.rules, this.state!, this.draft, o.unitId, o.target);
+    return n > 0 ? ` ${t('o.support', { n })}` : '';
+  }
+
   private unitEnd(u: UnitView): Pos {
     const mv = this.draft.find((o) => o.order === 'move' && o.unitId === u.id);
     return mv && mv.order === 'move' ? mv.path[mv.path.length - 1] : u.pos;
@@ -759,7 +766,9 @@ export class GameScreen {
     for (const o of this.draft) {
       const u = 'unitId' in o ? s.units.find((x) => x.id === o.unitId) : undefined;
       if (o.order === 'move' && u) overlay.moves.push({ from: u.pos, path: o.path });
-      if (o.order === 'attack' && u) overlay.attacks.push({ from: this.unitEnd(u), to: o.target });
+      if (o.order === 'attack' && u) {
+        overlay.attacks.push({ from: this.unitEnd(u), to: o.target, support: attackSupport(this.rules, s, this.draft, u.id, o.target) });
+      }
       if (o.order === 'build') {
         const st = s.settlements.find((x) => x.id === o.settlementId);
         if (st) overlay.building.push(st.pos);
@@ -1284,7 +1293,7 @@ export class GameScreen {
       const cost = goldCost(o, this.rules, s);
       list.append(h('div', { class: `order${problem ? ' problem' : ''}` },
         h('span', { class: 'n' }, String(i + 1)),
-        h('span', { class: 'text' }, orderText(o, s), problem ? h('span', { class: 'why' }, t(problem.key)) : null),
+        h('span', { class: 'text' }, orderText(o, s), this.supportNote(o), problem ? h('span', { class: 'why' }, t(problem.key)) : null),
         h('span', { class: 'cost' }, cost ? `${cost}` : ''),
         h('button', {
           class: 'x', 'aria-label': t('o.remove'), title: t('o.remove'), disabled: this.amReady(),

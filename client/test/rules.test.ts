@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goldCost, reachable, territory } from '../src/game/rules';
+import { attackSupport, goldCost, reachable, territory } from '../src/game/rules';
 import type { GameState, Rules } from '../src/types';
 
 const rules: Rules = {
@@ -72,5 +72,45 @@ describe('goldCost', () => {
     expect(goldCost({ order: 'market', buyFood: 4, sellFood: 0 }, rules, s)).toBe(12);
     expect(goldCost({ order: 'recruit', settlementId: 1, unit: 'KNIGHT' }, rules, s)).toBe(50);
     expect(goldCost({ order: 'setTax', rate: 'HIGH' }, rules, s)).toBe(0);
+  });
+});
+
+describe('attackSupport', () => {
+  const withSupport: Rules = { ...rules, balance: { ...rules.balance, supportPerUnit: 1, supportMax: 2 } };
+  const target = { x: 3, y: 1 };
+  const field = () => {
+    const s = world(['MMMMMMM', 'MMMMMMM', 'MMMMMMM']);
+    s.units = [
+      { id: 1, owner: 'fox', type: 'SPEARMAN', pos: { x: 2, y: 1 } },
+      { id: 9, owner: 'owl', type: 'SPEARMAN', pos: target },
+    ];
+    return s;
+  };
+
+  it('counts my fighting units next to the target, not the attacker, at most supportMax', () => {
+    const s = field();
+    expect(attackSupport(withSupport, s, [], 1, target)).toBe(0);
+    s.units.push({ id: 2, owner: 'fox', type: 'ARCHER', pos: { x: 4, y: 2 } });
+    expect(attackSupport(withSupport, s, [], 1, target)).toBe(1);
+    s.units.push({ id: 3, owner: 'fox', type: 'KNIGHT', pos: { x: 3, y: 0 } }, { id: 4, owner: 'fox', type: 'RAM', pos: { x: 4, y: 1 } });
+    expect(attackSupport(withSupport, s, [], 1, target)).toBe(2);
+  });
+
+  it('skips settlers, other kingdoms and far units, and follows planned walks', () => {
+    const s = field();
+    s.units.push(
+      { id: 2, owner: 'fox', type: 'SETTLER', pos: { x: 4, y: 1 } },
+      { id: 3, owner: 'cat', type: 'KNIGHT', pos: { x: 3, y: 0 } },
+      { id: 4, owner: 'fox', type: 'KNIGHT', pos: { x: 6, y: 1 } },
+    );
+    expect(attackSupport(withSupport, s, [], 1, target)).toBe(0);
+    const walk = { order: 'move' as const, unitId: 4, path: [{ x: 5, y: 1 }, { x: 4, y: 2 }] };
+    expect(attackSupport(withSupport, s, [walk], 1, target)).toBe(1);
+  });
+
+  it('gives nothing under rules without support', () => {
+    const s = field();
+    s.units.push({ id: 2, owner: 'fox', type: 'ARCHER', pos: { x: 4, y: 2 } });
+    expect(attackSupport(rules, s, [], 1, target)).toBe(0);
   });
 });

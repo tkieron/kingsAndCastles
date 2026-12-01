@@ -29,6 +29,10 @@ A turn is resolved in fixed phases, so the result never depends on who clicked f
 
 All economic numbers are in `Balance.java`.
 
+A battle (`turn/Combat.java`): attack + 2 when strong against the defender (+6 for a Ram against walls) + support +
+dice 1–6, against defense + 1 on forest or hills + 3 behind walls + dice 1–6; a tie goes to the defender. Support
+(rules version 4): every other fighting army of the attacker standing next to the defender adds +1, at most +2.
+
 Gold each turn (rules version 3): every family pays 1 / 2 / 3 gold at a low / medium / high tax, the castle
 gives 5, every forest field 1, a Gold mine 8, a Market 6 and the Treasury up to 10 in interest; soldiers cost upkeep.
 A low tax alone keeps a kingdom poor on purpose: gold has to come from markets, mines or a higher tax paid for with

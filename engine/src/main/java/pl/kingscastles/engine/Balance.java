@@ -12,18 +12,22 @@ public class Balance {
      * The rules a new game is played by. A game saved earlier is replayed from its orders, so it keeps the
      * rules it started with ({@link #forVersion}); change this number whenever a change here alters replays.
      */
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
 
     /**
      * The numbers a game of this rules version was played with. 0 = before longer games (November 2026),
      * 1 = before happiness points (December 2026), 2 = before the harder economy (December 2026),
-     * 3 = before the 2000 gold economic win and the palace news (December 2026).
+     * 3 = before support in attacks (December 2026),
+     * 4 = before the 2000 gold economic win and the palace news (December 2026).
      */
     public static Balance forVersion(int version) {
         Balance b = new Balance();
-        if (version < 4) {
+        if (version < 5) {
             b.economicWinGold = 900;
             b.palaceNews = false;
+        }
+        if (version < 4) {
+            b.supportMax = 0;
         }
         if (version < 3) {
             b.taxLow = 2;
@@ -131,6 +135,12 @@ public class Balance {
     public int breakDelayTurns = 2;
     public int brokenPromiseMarkTurns = 5;
     public int maxAllianceSize = 3;
+    /**
+     * Support in an attack: every other fighting unit of the attacker standing next to the defender adds
+     * {@link #supportPerUnit} to the attack, at most {@link #supportMax}. 0 = every battle is one against one.
+     */
+    public int supportPerUnit = 1;
+    public int supportMax = 2;
 
     // settlements
     public int territoryRadius = 2;

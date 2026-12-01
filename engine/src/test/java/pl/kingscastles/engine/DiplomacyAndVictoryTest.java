@@ -157,7 +157,7 @@ class DiplomacyAndVictoryTest {
 
     @Test
     void gamesFromBeforeKeepNineHundredGoldAndNoPalaceNews() {
-        Balance old = Balance.forVersion(3);
+        Balance old = Balance.forVersion(4);
         assertEquals(900, old.economicWinGold);
         assertFalse(old.palaceNews);
         Balance now = Balance.forVersion(Balance.VERSION);

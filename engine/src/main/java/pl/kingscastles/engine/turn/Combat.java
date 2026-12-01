@@ -1,5 +1,6 @@
 package pl.kingscastles.engine.turn;
 
+import pl.kingscastles.engine.Balance;
 import pl.kingscastles.engine.model.BuildingType;
 import pl.kingscastles.engine.model.GameState;
 import pl.kingscastles.engine.model.Settlement;
@@ -11,12 +12,14 @@ import java.util.Random;
 
 /**
  * Battle rules, simple enough for a child to re-count on screen:
- * attacker = attack + 2 if strong against the defender (+6 for a Ram against walls) + dice 1–6,
+ * attacker = attack + 2 if strong against the defender (+6 for a Ram against walls)
+ * + 1 for every other own fighting unit next to the defender (support, at most +2) + dice 1–6,
  * defender = defense + 1 for forest/hills + 3 for walls + dice 1–6. Higher wins, a tie goes to the defender.
  */
 public final class Combat {
 
-    public record Side(int unitId, String owner, UnitType type, int base, int bonus, int dice, int total) {
+    /** {@code bonus} already holds {@code support}; support is kept apart only to show it to the child. */
+    public record Side(int unitId, String owner, UnitType type, int base, int bonus, int support, int dice, int total) {
     }
 
     public record Result(Side attacker, Side defender, boolean attackerWins) {
@@ -40,12 +43,30 @@ public final class Combat {
         if (att.type == UnitType.RAM && walls) {
             attBonus += 6;
         }
+        int support = support(s, att, def);
+        attBonus += support;
         int defBonus = s.map.tile(def.pos).terrain.defenseBonus + (walls ? 3 : 0);
         int d1 = dice(rnd);
         int d2 = dice(rnd);
-        Side a = new Side(att.id, att.owner, att.type, att.type.attack, attBonus, d1, att.type.attack + attBonus + d1);
-        Side d = new Side(def.id, def.owner, def.type, def.type.defense, defBonus, d2, def.type.defense + defBonus + d2);
+        Side a = new Side(att.id, att.owner, att.type, att.type.attack, attBonus, support, d1, att.type.attack + attBonus + d1);
+        Side d = new Side(def.id, def.owner, def.type, def.type.defense, defBonus, 0, d2, def.type.defense + defBonus + d2);
         return new Result(a, d, a.total() > d.total());
+    }
+
+    /**
+     * Support for an attack: the attacker's other fighting units (not settlers) standing next to the defender.
+     * Only the attacker's own units count, so the rule stays one sentence long: "friends next to you help".
+     */
+    public static int support(GameState s, Unit att, Unit def) {
+        Balance b = s.balance;
+        if (b.supportMax <= 0 || b.supportPerUnit <= 0) {
+            return 0;
+        }
+        long helpers = s.units.stream()
+                .filter(u -> u.id != att.id && u.owner.equals(att.owner) && u.type.canFight()
+                        && u.pos.isNeighbour(def.pos))
+                .count();
+        return (int) Math.min(b.supportMax, helpers * b.supportPerUnit);
     }
 
     /**
@@ -57,8 +78,8 @@ public final class Combat {
         int b2 = second.type.strongAgainst(first.type) ? 2 : 0;
         int d1 = dice(rnd);
         int d2 = dice(rnd);
-        Side a = new Side(first.id, first.owner, first.type, first.type.attack, b1, d1, first.type.attack + b1 + d1);
-        Side d = new Side(second.id, second.owner, second.type, second.type.attack, b2, d2, second.type.attack + b2 + d2);
+        Side a = new Side(first.id, first.owner, first.type, first.type.attack, b1, 0, d1, first.type.attack + b1 + d1);
+        Side d = new Side(second.id, second.owner, second.type, second.type.attack, b2, 0, d2, second.type.attack + b2 + d2);
         if (a.total() == d.total()) {
             return null;
         }
