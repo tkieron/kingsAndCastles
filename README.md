@@ -63,9 +63,16 @@ twice as many soldiers (never instead of an army move), and give up only to a mu
 stronger, an advanced king to twice as many soldiers, a pro king to three times as many and never when that would hand
 out the military win). A child's kingdom played by the computer while the child is away never gives up. `engine/src/test/java/pl/kingscastles/engine/sim/SurrenderSim.java` counts how often it happens in computer games.
 
+Living in an empire (rules version 10, `turn/Empire.java`): a kingdom's land is every field of its territory. A castle
+and a village at the start hold about 42 fields; with 60 fields (usually a third settlement) it is a big kingdom: its
+people get +1 happiness point every turn and it has +25 prestige; with 80 fields (a fourth settlement) it is an empire:
++2 happiness and +50 prestige. Everyone hears when a kingdom becomes one or shrinks back. `sim/EmpireSim.java` checks
+that it does not snowball: over 40 computer games a kingdom given two extra villages wins 16 instead of 15 times and
+castles are taken as often as before (`-Dexpander=true`, `-Dset=prestigeEmpire=...`).
+
 People's happiness is counted in points at the end of every turn (`turn/Happiness.java`): low tax +1, medium 0,
 high −2; +1 for every Market, Inn and Walls (and the finished Great Palace); −1 for every soldier above one per two
-families (settlers do not count); −2 when the food ran out. 3 points or more is happy (prestige bonus), below 0 is
+families (settlers do not count); −2 when the food ran out; +1 for a big kingdom and +2 for an empire. 3 points or more is happy (prestige bonus), below 0 is
 sad: less tax, no growth and no new soldiers (a settler may still go). The child sees the points next to gold and
 food, and a click shows where they come from. Games started before this rule (`Balance.VERSION` 1) keep the older mood.
 

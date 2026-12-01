@@ -1645,6 +1645,11 @@ export class GameScreen {
         h('li', {}, t('goal.way1', { goldPer: b.prestigeGoldPer ?? 20 })),
         h('li', {}, t('goal.way2', { palace: b.prestigePalace ?? 100 })),
         h('li', {}, t('goal.war', { vassal: b.prestigePerVassal ?? 30, conquest: b.prestigePerConquest ?? 15 })),
+        // living in an empire (rules version 10): only in games that count the land
+        me.fields != null && b.empireFields ? h('li', {}, t('goal.empire', {
+          big: b.bigKingdomFields, bigPrestige: b.prestigeBigKingdom, bigHappy: b.happyBigKingdom,
+          empire: b.empireFields, empirePrestige: b.prestigeEmpire, empireHappy: b.happyEmpire, fields: me.fields,
+        })) : null,
         h('li', {}, t('goal.way3', { castles: b.militaryWinKingdoms ?? 4 }))),
       h('ol', { class: 'ranking light' }, ...ranking.map((k) => h('li', { class: k.id === me.id ? 'me-row' : '' },
         h('span', { class: 'dot', style: `background:${k.color}` }), `${kingdomName(k.id)} – ${k.prestige}${palaceMark(k, this.rules.balance.palaceInstallments)}`))));

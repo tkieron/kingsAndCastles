@@ -27,6 +27,10 @@ public class Kingdom {
     public String overlord;
     /** The kingdom gave up without a fight (rules version 9): a vassal that pays no tribute. */
     public boolean surrendered;
+    /** 0 ordinary, 1 big kingdom, 2 empire, after the last turn (see turn.Empire). */
+    public int empireLevel;
+    /** Fields of land after the last turn. */
+    public int fields;
     /** Turn until which the kingdom carries the "broken promise" mark. */
     public int brokenPromiseUntil;
     public int brokenPromises;

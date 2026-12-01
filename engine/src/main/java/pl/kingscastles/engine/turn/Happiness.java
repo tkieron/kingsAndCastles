@@ -23,6 +23,7 @@ import java.util.function.BiPredicate;
  *   <li>+1 for every building for the people (market, inn, walls in each settlement, the finished Great Palace)</li>
  *   <li>-1 for every soldier above one per two families (settlers do not count)</li>
  *   <li>-2 in a turn the food ran out</li>
+ *   <li>+1 for a big kingdom, +2 for an empire (land, see {@link Empire}; rules version 10)</li>
  * </ul>
  * 3 points or more: happy (prestige bonus). 0 to 2: fine. Below 0: sad, which means less tax, no growth and
  * no new soldiers until the people cheer up. All numbers are in {@link Balance}.
@@ -52,6 +53,10 @@ public final class Happiness {
                 count.merge(BuildingType.GREAT_PALACE, 1, Integer::sum);
             }
             count.forEach((t, n) -> lines.add(line("happy.building", n * b.happyPerPublicBuilding, "building", t, "n", n)));
+            int empire = Empire.happiness(b, k.empireLevel);
+            if (empire != 0) {
+                lines.add(line(k.empireLevel == 2 ? "happy.empire" : "happy.bigKingdom", empire, "fields", k.fields));
+            }
             int soldiers = soldiers(s, k.id);
             int calm = calmSoldiers(s, k.id);
             lines.add(line("happy.army", -Math.max(0, soldiers - calm), "units", soldiers, "calm", calm));
