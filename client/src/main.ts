@@ -1,4 +1,5 @@
 import './style.css';
+import './theme.css';
 import { api, connect, saveSeat, type Link, type Seat, type ServerMessage } from './api';
 import { h, installTooltips } from './dom';
 import { getLang, setLang, t } from './i18n';

@@ -1,24 +1,24 @@
-/* Kings & Castles: retro pixel look, same colours as the approved mockups. */
+/* Kings & Castles: layout and the basic pieces. The look itself (wood, gold, parchment) is in theme.css. */
 :root {
-  --night: #1c1a2e;
-  --top: #14122a;
-  --ink: #0a0916;
-  --panel: #2a2742;
-  --card: #36325a;
-  --text: #f4efe6;
-  --muted: #c9c3e6;
-  --gold: #f2b134;
-  --gold-light: #ffd27a;
-  --gold-dark: #b57d14;
-  --parch: #f3e6c4;
-  --parch-light: #fff7e2;
-  --parch-ink: #2b1d0e;
-  --parch-muted: #5c4630;
-  --good: #8fe3a0;
+  --night: #24160c;
+  --top: #2e1c10;
+  --ink: #1d1109;
+  --panel: #3d2715;
+  --card: #55371f;
+  --text: #fff6e0;
+  --muted: #dcc7a3;
+  --gold: #f8c33c;
+  --gold-light: #ffe08a;
+  --gold-dark: #b9770e;
+  --parch: #f5e6bd;
+  --parch-light: #fdf5dc;
+  --parch-ink: #3a2413;
+  --parch-muted: #6b5237;
+  --good: #a5e87a;
   --good-dark: #2f7a3e;
-  --bad: #ff7a7a;
-  /* one plain, easy-to-read font everywhere (the pixel font was hard to read); headings are just bolder */
-  --pixel: 'Nunito', 'Segoe UI', Roboto, Arial, sans-serif;
+  --bad: #ff8f80;
+  /* headings in a round, friendly letter; everything else in a plain, easy-to-read one. Both come with the game. */
+  --pixel: 'Baloo 2', 'Nunito', 'Segoe UI', Roboto, Arial, sans-serif;
   --body: 'Nunito', 'Segoe UI', Roboto, Arial, sans-serif;
   color-scheme: dark;
 }
