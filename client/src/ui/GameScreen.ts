@@ -488,7 +488,7 @@ export class GameScreen {
     const u = s.units.find((x) => x.id === sel.id);
     if (!u) return [at];
     const out: Pos[] = [at];
-    for (const p of reachable(s, u, unitRule(this.rules, u.type).move).values()) out.push(p[p.length - 1]);
+    for (const p of reachable(s, u, unitRule(this.rules, u.type).move).values()) if (p.length) out.push(p[p.length - 1]);
     for (const k of this.attackTargets(u)) {
       const [x, y] = k.split(',').map(Number);
       out.push({ x, y });
@@ -648,6 +648,11 @@ export class GameScreen {
   // ------------------------------------------------------------------ drawing
 
   private render(): void {
+    // a closed army card only keeps the army picked while its Army move can still be planned
+    if (this.sheetHidden && !this.planningArmy()) {
+      this.selection = null;
+      this.sheetHidden = false;
+    }
     this.steps = this.state && this.me() ? advise(this.state, this.rules) : [];
     this.renderHeader();
     this.renderMap();
