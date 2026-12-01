@@ -37,6 +37,15 @@ public enum UnitType {
         };
     }
 
+    /** The terrain this unit fights best on (Balance.favouriteTerrainBonus): Archer the forest, Spearman the hills. */
+    public Terrain favouriteTerrain() {
+        return switch (this) {
+            case ARCHER -> Terrain.FOREST;
+            case SPEARMAN -> Terrain.HILLS;
+            default -> null;
+        };
+    }
+
     /** Order in which attacks are resolved in phase 5: "faster first". */
     public int attackPriority() {
         return switch (this) {

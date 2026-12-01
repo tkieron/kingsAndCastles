@@ -8,8 +8,8 @@ export interface Overlay {
   reach?: Set<string>;
   targets?: Set<string>;
   moves: { from: Pos; path: Pos[] }[];
-  /** support: what friends next to the target add to the attack (Combat.support), shown as "+1". */
-  attacks: { from: Pos; to: Pos; support?: number }[];
+  /** extra: what support and terrain add to the attack (Combat.support + attackTerrain), shown as "+1" or "−1". */
+  attacks: { from: Pos; to: Pos; extra?: number }[];
   building: Pos[];
   letters: Record<string, string>;
   /** Grosik's next step: a thick gold frame with an arrow above it, blinking. */
@@ -184,22 +184,22 @@ export class MapCanvas {
       }
     }
 
-    // "+1" / "+2" in the top-left corner of an attacked field: friends next to the enemy help the attack
+    // "+1" / "−1" in the top-left corner of an attacked field: support and terrain change the attack
     for (const a of o.attacks) {
-      if (!a.support) continue;
+      if (!a.extra) continue;
       const px = a.to.x * f + f * 0.04;
       const py = a.to.y * f + f * 0.04;
       const w = f * 0.4;
       const hh = f * 0.3;
       ctx.fillStyle = PALETTE.ink;
       ctx.fillRect(px - 1, py - 1, w + 2, hh + 2);
-      ctx.fillStyle = '#e0414b';
+      ctx.fillStyle = a.extra > 0 ? '#e0414b' : '#5b6b7a';
       ctx.fillRect(px, py, w, hh);
       ctx.fillStyle = '#ffffff';
       ctx.font = `800 ${Math.round(f * 0.22)}px Nunito, 'Segoe UI', Arial, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`+${a.support}`, px + w / 2, py + hh / 2 + 1);
+      ctx.fillText(a.extra > 0 ? `+${a.extra}` : `−${-a.extra}`, px + w / 2, py + hh / 2 + 1);
     }
 
     // a hammer mark where something will be built this turn

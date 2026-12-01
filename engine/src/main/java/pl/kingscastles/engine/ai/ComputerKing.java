@@ -289,7 +289,10 @@ public final class ComputerKing {
                 .filter(p -> s.unitAt(p).isEmpty() && !claimed.contains(p))
                 .filter(p -> s.settlementAt(p).map(st -> st.owner.equals(u.owner)).orElse(true))
                 .filter(p -> p.distance(goal) < u.pos.distance(goal))
-                .min(Comparator.comparingInt(p -> p.distance(goal)));
+                // between equally good steps, take the unit's favourite terrain (forest for archers, hills for spearmen)
+                .min(Comparator.comparingInt((Pos p) -> p.distance(goal))
+                        .thenComparingInt(p -> s.balance.favouriteTerrainBonus > 0
+                                && s.map.tile(p).terrain == u.type.favouriteTerrain() ? 0 : 1));
         best.ifPresent(claimed::add);
         return best;
     }

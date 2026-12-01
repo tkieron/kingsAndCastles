@@ -190,6 +190,35 @@ export function nearestVillageSpot(state: GameState, rules: Rules, from: Pos): P
   return undefined;
 }
 
+/** "+1" / "−1": a signed number the way children read it, with a real minus sign. */
+export function signed(n: number): string {
+  return n >= 0 ? `+${n}` : `−${-n}`;
+}
+
+/** Where a unit will stand after this turn's planned walk. */
+function plannedEnd(draft: Order[], u: UnitView): Pos {
+  const mv = draft.find((o) => o.order === 'move' && o.unitId === u.id);
+  return mv && mv.order === 'move' && mv.path.length ? mv.path[mv.path.length - 1] : u.pos;
+}
+
+const FAVOURITE: Partial<Record<UnitType, TerrainCode>> = { ARCHER: 'F', SPEARMAN: 'H' };
+
+/**
+ * Terrain in a planned attack (Combat.attackTerrain): +favouriteTerrainBonus when the attacker stands on its
+ * favourite field (Archer forest, Spearman hills), −knightRoughTerrainPenalty for a Knight attacking forest or hills.
+ */
+export function attackTerrain(rules: Rules, state: GameState, draft: Order[], attackerId: number, target: Pos): number {
+  const u = state.units.find((x) => x.id === attackerId);
+  if (!u) return 0;
+  const bonus = rules.balance.favouriteTerrainBonus ?? 0;
+  const penalty = rules.balance.knightRoughTerrainPenalty ?? 0;
+  const mine = terrainAt(state.map, plannedEnd(draft, u));
+  const theirs = terrainAt(state.map, target);
+  let out = FAVOURITE[u.type] === mine ? bonus : 0;
+  if (u.type === 'KNIGHT' && (theirs === 'F' || theirs === 'H')) out -= penalty;
+  return out;
+}
+
 /**
  * Support the engine will add to a planned attack (Combat.support): every other fighting unit of yours that
  * stands next to the target after this turn's planned walks adds supportPerUnit, at most supportMax.
@@ -199,10 +228,7 @@ export function attackSupport(rules: Rules, state: GameState, draft: Order[], at
   const per = rules.balance.supportPerUnit ?? 0;
   const max = rules.balance.supportMax ?? 0;
   if (per <= 0 || max <= 0) return 0;
-  const end = (u: UnitView): Pos => {
-    const mv = draft.find((o) => o.order === 'move' && o.unitId === u.id);
-    return mv && mv.order === 'move' && mv.path.length ? mv.path[mv.path.length - 1] : u.pos;
-  };
+  const end = (u: UnitView): Pos => plannedEnd(draft, u);
   const helpers = state.units.filter((u) => u.id !== attackerId && u.owner === state.me && u.type !== 'SETTLER')
     .map(end)
     .filter((p) => Math.max(Math.abs(p.x - target.x), Math.abs(p.y - target.y)) === 1).length;

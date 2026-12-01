@@ -32,6 +32,8 @@ All economic numbers are in `Balance.java`.
 A battle (`turn/Combat.java`): attack + 2 when strong against the defender (+6 for a Ram against walls) + support +
 dice 1–6, against defense + 1 on forest or hills + 3 behind walls + dice 1–6; a tie goes to the defender. Support
 (rules version 4): every other fighting army of the attacker standing next to the defender adds +1, at most +2.
+Favourite terrain (rules version 5): an Archer in a forest and a Spearman on the hills get +1 more in attack (standing
+there) and in defense (attacked there); a Knight attacking a forest or hills field gets −1.
 
 Gold each turn (rules version 3): every family pays 1 / 2 / 3 gold at a low / medium / high tax, the castle
 gives 5, every forest field 1, a Gold mine 8, a Market 6 and the Treasury up to 10 in interest; soldiers cost upkeep.

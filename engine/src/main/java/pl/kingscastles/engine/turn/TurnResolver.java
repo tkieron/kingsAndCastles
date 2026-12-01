@@ -835,10 +835,11 @@ public final class TurnResolver {
         log.add(ChronicleEvent.of(phase, key, List.copyOf(who),
                 "attacker", r.attacker().owner(), "attackerUnit", r.attacker().type(),
                 "attackerBase", r.attacker().base(), "attackerBonus", r.attacker().bonus(),
-                "attackerSupport", r.attacker().support(),
+                "attackerSupport", r.attacker().support(), "attackerTerrain", r.attacker().terrain(),
                 "attackerDice", r.attacker().dice(), "attackerTotal", r.attacker().total(),
                 "defender", r.defender().owner(), "defenderUnit", r.defender().type(),
                 "defenderBase", r.defender().base(), "defenderBonus", r.defender().bonus(),
+                "defenderTerrain", r.defender().terrain(),
                 "defenderDice", r.defender().dice(), "defenderTotal", r.defender().total(),
                 "attackerWins", r.attackerWins()));
     }

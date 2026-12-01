@@ -46,10 +46,12 @@ class WarTest {
         Unit archer = w.unit("owl", UnitType.ARCHER, 3, 2);
 
         Combat.Result r = Combat.attack(w.s, knight, archer, new FixedDice(3, 5));
-        // knight 5 + strong vs archer 2 + dice 3 = 10, archer 2 + forest 1 + dice 5 = 8
-        assertEquals(10, r.attacker().total());
-        assertEquals(8, r.defender().total());
-        assertTrue(r.attackerWins());
+        // knight 5 + strong 2 − forest 1 + dice 3 = 9, archer 2 + forest 1 + archer in a forest 1 + dice 5 = 9: a tie
+        assertEquals(9, r.attacker().total());
+        assertEquals(9, r.defender().total());
+        assertEquals(-1, r.attacker().terrain());
+        assertEquals(2, r.defender().terrain());
+        assertFalse(r.attackerWins());
     }
 
     @Test
@@ -237,5 +239,86 @@ class WarTest {
         var report = w.endTurn();
         var battle = report.events().stream().filter(e -> e.key().equals("chronicle.battle")).findFirst().orElseThrow();
         assertEquals(1, battle.params().get("attackerSupport"));
+    }
+
+    @Test
+    void archersLoveForestsAndSpearmenLoveHills() {
+        TestWorld w = TestWorld.meadow().war();
+        w.kingdom("fox", 0);
+        w.kingdom("owl", 0);
+        w.terrain(2, 2, Terrain.FOREST);
+        w.terrain(3, 2, Terrain.HILLS);
+        Unit archer = w.unit("fox", UnitType.ARCHER, 2, 2);
+        Unit spear = w.unit("owl", UnitType.SPEARMAN, 3, 2);
+
+        // archer in a forest attacks: 3 + strong 2 + forest 1 + dice 1 = 7
+        // spearman on the hills defends: 3 + hills 1 + spearman on hills 1 + dice 1 = 6
+        Combat.Result r = Combat.attack(w.s, archer, spear, new FixedDice(1, 1));
+        assertEquals(1, r.attacker().terrain());
+        assertEquals(7, r.attacker().total());
+        assertEquals(2, r.defender().terrain());
+        assertEquals(6, r.defender().total());
+
+        // the other way round: the spearman on the hills attacks +1, the archer in the forest defends +2
+        Combat.Result back = Combat.attack(w.s, spear, archer, new FixedDice(1, 1));
+        assertEquals(1, back.attacker().terrain());
+        assertEquals(2 + 1 + 1, back.attacker().total());
+        assertEquals(2, back.defender().terrain());
+        assertEquals(2 + 2 + 1, back.defender().total());
+    }
+
+    @Test
+    void favouriteTerrainCountsOnlyForTheRightUnitAndKnightsDislikeRoughFields() {
+        TestWorld w = TestWorld.meadow().war();
+        w.kingdom("fox", 0);
+        w.kingdom("owl", 0);
+        w.terrain(2, 2, Terrain.HILLS);
+        w.terrain(3, 2, Terrain.FOREST);
+        w.terrain(3, 3, Terrain.HILLS);
+        Unit archerOnHills = w.unit("fox", UnitType.ARCHER, 2, 2);
+        Unit spearInForest = w.unit("owl", UnitType.SPEARMAN, 3, 2);
+        Unit knight = w.unit("fox", UnitType.KNIGHT, 4, 3);
+        Unit ram = w.unit("owl", UnitType.RAM, 3, 3);
+        Unit meadowSpear = w.unit("owl", UnitType.SPEARMAN, 5, 3);
+
+        // an archer on the hills and a spearman in a forest: only the usual +1 for the defender's field
+        Combat.Result r = Combat.attack(w.s, archerOnHills, spearInForest, new FixedDice(1, 1));
+        assertEquals(0, r.attacker().terrain());
+        assertEquals(1, r.defender().terrain());
+
+        // a knight attacking the hills: −1; attacking a meadow: nothing
+        assertEquals(-1, Combat.attack(w.s, knight, ram, new FixedDice(1, 1)).attacker().terrain());
+        assertEquals(0, Combat.attack(w.s, knight, meadowSpear, new FixedDice(1, 1)).attacker().terrain());
+    }
+
+    @Test
+    void gamesStartedBeforeFavouriteTerrainKeepTheOldNumbers() {
+        TestWorld w = TestWorld.meadow().war();
+        Balance old = Balance.forVersion(4);
+        w.s.balance.favouriteTerrainBonus = old.favouriteTerrainBonus;
+        w.s.balance.knightRoughTerrainPenalty = old.knightRoughTerrainPenalty;
+        w.kingdom("fox", 0);
+        w.kingdom("owl", 0);
+        w.terrain(3, 2, Terrain.FOREST);
+        Unit knight = w.unit("fox", UnitType.KNIGHT, 2, 2);
+        Unit archer = w.unit("owl", UnitType.ARCHER, 3, 2);
+        Combat.Result r = Combat.attack(w.s, knight, archer, new FixedDice(3, 5));
+        assertEquals(10, r.attacker().total());
+        assertEquals(8, r.defender().total());
+        assertEquals(1, Balance.forVersion(Balance.VERSION).favouriteTerrainBonus);
+    }
+
+    @Test
+    void theChronicleShowsTheTerrain() {
+        TestWorld w = TestWorld.meadow().war();
+        w.kingdom("fox", 1000);
+        w.kingdom("owl", 1000);
+        w.terrain(5, 5, Terrain.HILLS);
+        Unit target = w.unit("owl", UnitType.SPEARMAN, 5, 5);
+        Unit attacker = w.unit("fox", UnitType.KNIGHT, 4, 5);
+        w.order("fox", new Order.Attack(attacker.id, target.pos));
+        var battle = w.endTurn().events().stream().filter(e -> e.key().equals("chronicle.battle")).findFirst().orElseThrow();
+        assertEquals(-1, battle.params().get("attackerTerrain"));
+        assertEquals(2, battle.params().get("defenderTerrain"));
     }
 }

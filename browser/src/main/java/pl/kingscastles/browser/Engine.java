@@ -117,6 +117,8 @@ public final class Engine {
                 "maxAllianceSize", b.maxAllianceSize,
                 "supportPerUnit", b.supportPerUnit,
                 "supportMax", b.supportMax,
+                "favouriteTerrainBonus", b.favouriteTerrainBonus,
+                "knightRoughTerrainPenalty", b.knightRoughTerrainPenalty,
                 "territoryRadius", b.territoryRadius,
                 "settlerMinDistance", b.settlerMinDistance,
                 "ruinsGoldMin", b.ruinsGoldMin,

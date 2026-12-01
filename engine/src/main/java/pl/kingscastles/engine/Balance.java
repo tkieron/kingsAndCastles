@@ -12,15 +12,19 @@ public class Balance {
      * The rules a new game is played by. A game saved earlier is replayed from its orders, so it keeps the
      * rules it started with ({@link #forVersion}); change this number whenever a change here alters replays.
      */
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
 
     /**
      * The numbers a game of this rules version was played with. 0 = before longer games (November 2026),
      * 1 = before happiness points (December 2026), 2 = before the harder economy (December 2026),
-     * 3 = before support in attacks (December 2026).
+     * 3 = before support in attacks, 4 = before favourite terrain (December 2026).
      */
     public static Balance forVersion(int version) {
         Balance b = new Balance();
+        if (version < 5) {
+            b.favouriteTerrainBonus = 0;
+            b.knightRoughTerrainPenalty = 0;
+        }
         if (version < 4) {
             b.supportMax = 0;
         }
@@ -136,6 +140,13 @@ public class Balance {
      */
     public int supportPerUnit = 1;
     public int supportMax = 2;
+    /**
+     * Favourite terrain ({@link pl.kingscastles.engine.model.UnitType#favouriteTerrain}): an Archer in a forest and a
+     * Spearman on the hills get this much more in attack (standing there) and in defense (attacked there).
+     */
+    public int favouriteTerrainBonus = 1;
+    /** A Knight attacking a field of forest or hills loses this much: horses get stuck. */
+    public int knightRoughTerrainPenalty = 1;
 
     // settlements
     public int territoryRadius = 2;

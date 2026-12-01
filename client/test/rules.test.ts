@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attackSupport, goldCost, reachable, territory } from '../src/game/rules';
+import { attackSupport, attackTerrain, goldCost, signed, reachable, territory } from '../src/game/rules';
 import type { GameState, Rules } from '../src/types';
 
 const rules: Rules = {
@@ -112,5 +112,43 @@ describe('attackSupport', () => {
     const s = field();
     s.units.push({ id: 2, owner: 'fox', type: 'ARCHER', pos: { x: 4, y: 2 } });
     expect(attackSupport(rules, s, [], 1, target)).toBe(0);
+  });
+});
+
+describe('attackTerrain', () => {
+  const withTerrain: Rules = { ...rules, balance: { ...rules.balance, favouriteTerrainBonus: 1, knightRoughTerrainPenalty: 1 } };
+  // row 1: meadow, forest, hills, meadow, forest
+  const field = () => {
+    const s = world(['MMMMM', 'MFHMF', 'MMMMM']);
+    s.units = [
+      { id: 1, owner: 'fox', type: 'ARCHER', pos: { x: 1, y: 1 } },
+      { id: 2, owner: 'fox', type: 'SPEARMAN', pos: { x: 2, y: 1 } },
+      { id: 3, owner: 'fox', type: 'KNIGHT', pos: { x: 3, y: 1 } },
+      { id: 4, owner: 'fox', type: 'ARCHER', pos: { x: 0, y: 0 } },
+    ];
+    return s;
+  };
+
+  it('gives +1 on the favourite field and −1 to a knight attacking forest or hills', () => {
+    const s = field();
+    expect(attackTerrain(withTerrain, s, [], 1, { x: 0, y: 1 })).toBe(1);   // archer in a forest
+    expect(attackTerrain(withTerrain, s, [], 2, { x: 1, y: 2 })).toBe(1);   // spearman on the hills
+    expect(attackTerrain(withTerrain, s, [], 3, { x: 4, y: 1 })).toBe(-1);  // knight into a forest
+    expect(attackTerrain(withTerrain, s, [], 3, { x: 2, y: 1 })).toBe(-1);  // knight into the hills
+    expect(attackTerrain(withTerrain, s, [], 3, { x: 3, y: 2 })).toBe(0);   // knight into a meadow
+    expect(attackTerrain(withTerrain, s, [], 4, { x: 1, y: 0 })).toBe(0);   // archer on a meadow
+  });
+
+  it('looks at where the attacker will stand after its walk, and gives nothing under older rules', () => {
+    const s = field();
+    const walk = { order: 'move' as const, unitId: 4, path: [{ x: 1, y: 1 }] };
+    expect(attackTerrain(withTerrain, s, [walk], 4, { x: 0, y: 2 })).toBe(1);
+    expect(attackTerrain(rules, s, [], 1, { x: 0, y: 1 })).toBe(0);
+    expect(attackTerrain(rules, s, [], 3, { x: 4, y: 1 })).toBe(0);
+  });
+
+  it('writes signed numbers with a real minus', () => {
+    expect(signed(2)).toBe('+2');
+    expect(signed(-1)).toBe('−1');
   });
 });
