@@ -1580,7 +1580,7 @@ export class GameScreen {
             h('td', { class: l.gold >= 0 ? 'num good-dark' : 'num bad' }, signed(l.gold)))))) : null,
         h('div', { class: 'label dark' }, t('sum.happened')),
         aboutMe.length
-          ? h('ul', { class: 'sum-events' }, ...aboutMe.slice(0, 6).map((e) => h('li', {}, eventText(e))))
+          ? h('ul', { class: 'sum-events' }, ...aboutMe.slice(0, 6).map((e) => h('li', {}, eventText(e, { short: true }))))
           : h('p', { class: 'small' }, t('sum.nothing')),
         h('p', { class: 'small muted-dark' }, t('sum.more')),
         next));

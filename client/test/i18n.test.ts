@@ -73,4 +73,24 @@ describe('texts', () => {
     expect(t('w.gold')).toBe('Złoto');
     setLang('en');
   });
+
+  it('in the turn summary says only who fought whom and who won', () => {
+    const fight = (key: string, attackerWins: boolean) => ({
+      phase: 5, key, visibleTo: ['fox', 'owl'],
+      params: {
+        attacker: 'fox', attackerUnit: 'KNIGHT', attackerBase: 5, attackerBonus: 0, attackerDice: 3, attackerTotal: 8,
+        defender: 'owl', defenderUnit: 'ARCHER', defenderBase: 2, defenderBonus: 1, defenderDice: 1, defenderTotal: 4,
+        attackerWins,
+      },
+    });
+    setLang('pl');
+    expect(eventText(fight('chronicle.battle', true), { short: true })).toBe('⚔ Lis (Rycerz) kontra Sowa (Łucznik): wygrywa Lis.');
+    expect(eventText(fight('chronicle.meeting', false), { short: true })).toBe('⚔ Lis (Rycerz) kontra Sowa (Łucznik): wygrywa Sowa.');
+    // no strength, bonus or dice in the short line
+    expect(eventText(fight('chronicle.battle', true), { short: true })).not.toMatch(/kostka|\d/);
+    // the chronicle tab keeps the full story
+    expect(eventText(fight('chronicle.battle', true))).toContain('kostka 3');
+    setLang('en');
+    expect(eventText(fight('chronicle.battle', false), { short: true })).toBe('⚔ Fox (Knight) against Owl (Archer): Owl won.');
+  });
 });

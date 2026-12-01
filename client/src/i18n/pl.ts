@@ -393,6 +393,7 @@ export const pl: Record<Key, string> = {
   'chronicle.attackAtPeace': 'Masz pokój z {target}, więc ataku nie było.',
   'chronicle.attackNothing': 'Twój {unit} zaatakował, ale nikogo tam nie było.',
   'chronicle.battle': 'Bitwa! {attacker} {attackerUnit} ({attackerBase}+{attackerBonus}+kostka {attackerDice} = {attackerTotal}) przeciw {defender} {defenderUnit} ({defenderBase}+{defenderBonus}+kostka {defenderDice} = {defenderTotal}). {result}',
+  'chronicle.battleShort': '⚔ {attacker} ({attackerUnit}) kontra {defender} ({defenderUnit}): wygrywa {winner}.',
   'chronicle.attackerWon': 'Wygrywa atakujący!',
   'chronicle.defenderWon': 'Wygrywa obrońca!',
   'chronicle.villageCaptured': '{by} zdobywa wioskę {village} od {from} i zabiera {loot} złota!',

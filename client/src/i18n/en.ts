@@ -404,6 +404,7 @@ export const en = {
   'chronicle.attackAtPeace': 'You are at peace with {target}, so there was no attack.',
   'chronicle.attackNothing': 'Your {unit} attacked, but nobody was there.',
   'chronicle.battle': 'Battle! {attacker} {attackerUnit} ({attackerBase}+{attackerBonus}+dice {attackerDice} = {attackerTotal}) against {defender} {defenderUnit} ({defenderBase}+{defenderBonus}+dice {defenderDice} = {defenderTotal}). {result}',
+  'chronicle.battleShort': '⚔ {attacker} ({attackerUnit}) against {defender} ({defenderUnit}): {winner} won.',
   'chronicle.attackerWon': 'The attacker won!',
   'chronicle.defenderWon': 'The defender won!',
   'chronicle.villageCaptured': '{by} captured {village} from {from} and took {loot} gold!',

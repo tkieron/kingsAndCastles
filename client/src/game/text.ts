@@ -62,9 +62,17 @@ export function niceParams(params: Record<string, unknown>): Record<string, unkn
   return out;
 }
 
-export function eventText(e: ChronicleEvent): string {
+/**
+ * One line of the chronicle in words. With `short`, a battle is only who fought whom and who won
+ * (the turn summary); the chronicle tab keeps the strength, bonus and dice.
+ */
+export function eventText(e: ChronicleEvent, opts: { short?: boolean } = {}): string {
   const p = niceParams(e.params);
   if (e.key === 'chronicle.battle' || e.key === 'chronicle.meeting') {
+    if (opts.short) {
+      p.winner = e.params.attackerWins ? p.attacker : p.defender;
+      return t('chronicle.battleShort', p);
+    }
     p.result = t(e.params.attackerWins ? 'chronicle.attackerWon' : 'chronicle.defenderWon');
   }
   if (e.key === 'chronicle.built') {
