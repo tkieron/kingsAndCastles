@@ -44,9 +44,10 @@ svg.ico, svg.mood-face, svg.logo-castle { flex: none; vertical-align: middle; }
 
 /* ------------------------------------------------------------ parchment with burnt edges, and the wax seal */
 .tut-card, .card-light, .lobby-card, .quest, .toast, .game-over, .grosik-pop {
-  border: 20px solid transparent; border-image: url('./assets/parchment.svg') 70 fill / 34px / 5px stretch;
-  background: none; color: var(--parch-ink); border-radius: 0; box-shadow: none;
-  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.45));
+  border: 20px solid transparent; border-image: url('./assets/parchment.png') 140 fill / 34px / 5px stretch;
+  /* a plain sheet under the picture: if a browser cannot draw the burnt edge, the card and its text still show.
+     No CSS filter on these cards either, to keep them cheap and safe to draw on every device. */
+  background: var(--parch) padding-box; color: var(--parch-ink); border-radius: 0; box-shadow: none;
 }
 .tut-card, .card-light, .lobby-card, .game-over { padding: 6px 8px; }
 /* the seal sits under the last line of a message, in the middle */
@@ -250,11 +251,11 @@ li.with-icon { display: flex; }
 .game-over .btn { align-self: flex-start; }
 
 /* Grosik's next step, above the map */
-.quest { border-width: 13px; border-image-width: 24px; padding: 2px 6px; filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.4)); }
+.quest { border-width: 13px; border-image-width: 24px; padding: 2px 6px; }
 .quest-label { letter-spacing: 0.6px; }
 .quest-now { color: #5a2e0a; }
 .quest.flash { animation: flash 0.9s ease-out; }
-@keyframes flash { 0% { filter: brightness(1.2) saturate(1.5) drop-shadow(0 0 10px #8fe36a); } 100% { filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.4)); } }
+@keyframes flash { 0% { outline: 4px solid #8fe36a; outline-offset: -6px; } 100% { outline: 4px solid rgba(143, 227, 106, 0); outline-offset: -6px; } }
 .grosik-pop { border-width: 14px; border-image-width: 24px; padding: 2px 30px 2px 4px; }
 .grosik-pop::before { display: none; }
 .grosik-pop .x { color: var(--text); top: -2px; right: -4px; }
