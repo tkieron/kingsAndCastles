@@ -122,13 +122,13 @@ export class GameScreen {
       ...(three ? [btn('game.rotateLeft', '⟲', () => this.map3d?.rotate(-1)), btn('game.rotateRight', '⟳', () => this.map3d?.rotate(1))] : []),
       btn('game.zoomOut', '−', () => this.zoom(-11)),
       btn('game.zoomIn', '+', () => this.zoom(11)),
-      ...(three || webgl() ? [btn(three ? 'game.map2d' : 'game.map3d', three ? '2D' : '3D', () => void this.show3d(!three, true), 'map-mode')] : []),
+      ...(three || webgl().any ? [btn(three ? 'game.map2d' : 'game.map3d', three ? '2D' : '3D', () => void this.show3d(!three, true), 'map-mode')] : []),
     );
   }
 
   /** Switches between the 3D map and the flat one; the 3D code is loaded only when it is first needed. */
   private async show3d(on: boolean, remember = false): Promise<void> {
-    if (on && !webgl()) on = false;
+    if (on && !webgl().any) on = false;
     this.want3d = on;
     if (remember) {
       try {
@@ -1890,7 +1890,8 @@ export class GameScreen {
       h('div', { class: 'title with-icon' }, icon('trophy', 34), t('game.over')),
       h('p', {}, t('game.winner', { names: s.winners.map(kingdomName).join(', ') })),
       s.winReason ? h('p', { class: 'small' }, t(`game.win.${s.winReason}`, { gold: winGold })) : null,
-      h('button', { class: 'btn', onclick: () => this.onLeave() }, t('game.leave')));
+      h('p', { class: 'small' }, t('game.overHint')),
+      h('button', { class: 'btn-ready small-ready', onclick: () => this.onLeave() }, t('game.playAgain')));
   }
 }
 
@@ -1917,35 +1918,37 @@ function savePref(key: string, on: boolean): void {
   }
 }
 
-/** The 3D map unless the child switched to the flat one ("0"). */
+/**
+ * Which map to open with. What the child picked with the 2D/3D button wins. With no choice yet: the 3D map
+ * where a graphics card draws it, the flat one where the browser would have to draw 3D slowly in software.
+ */
 function map3dChosen(): boolean {
+  let stored: string | null = null;
   try {
-    return localStorage.getItem('kc.map3d') !== '0';
-  } catch {
-    return true;
-  }
+    stored = localStorage.getItem('kc.map3d');
+  } catch { /* private window */ }
+  if (stored === '0') return false;
+  const gl = webgl();
+  return stored === '1' || stored === 'force' ? gl.any : gl.fast;
 }
 
-let canWebgl: boolean | undefined;
+let canWebgl: { any: boolean; fast: boolean } | undefined;
 /**
- * Can this computer draw the 3D map well? Asked once. Without a graphics card (software drawing, as in test
- * browsers and some old computers) the flat map is used, unless kc.map3d is set to "force".
+ * Can this browser draw the 3D map at all (`any`), and with a graphics card (`fast`)? Asked once.
+ * Software drawing (test browsers, computers with graphics acceleration off) gets the flat map first,
+ * but the 3D button stays, so the child can still try the 3D map.
  */
-function webgl(): boolean {
+function webgl(): { any: boolean; fast: boolean } {
   if (canWebgl === undefined) {
     try {
       const c = document.createElement('canvas');
       const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext | null;
       const info = gl?.getExtension('WEBGL_debug_renderer_info');
       const name = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
-      let force = false;
-      try {
-        force = localStorage.getItem('kc.map3d') === 'force';
-      } catch { /* private window */ }
-      canWebgl = !!gl && (force || !/swiftshader|llvmpipe|softpipe|software/i.test(name));
+      canWebgl = { any: !!gl, fast: !!gl && !/swiftshader|llvmpipe|softpipe|software/i.test(name) };
       gl?.getExtension('WEBGL_lose_context')?.loseContext();
     } catch {
-      canWebgl = false;
+      canWebgl = { any: false, fast: false };
     }
   }
   return canWebgl;
