@@ -43,6 +43,11 @@ export class Map3D {
   private readonly ring: THREE.Mesh;
   private readonly arrow: THREE.Mesh;
   private needs = true;
+  /** Only the water and the flags moved: draw again, but the shadows stay as they are. */
+  private anim = false;
+  /** Counting frames for a few seconds, to notice a device that cannot keep up with the 3D map. */
+  private pace?: { from: number; prev: number; frames: number };
+  private paceDone = false;
   private ringSize = 1;
   private readonly tick: number;
   private frame = 0;
@@ -52,7 +57,7 @@ export class Map3D {
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private drag?: { x: number; y: number; tx: number; tz: number; moved: boolean; pinch?: number; viewH: number };
 
-  constructor(private readonly onClick: (p: Pos) => void, private readonly onView: () => void = () => {}) {
+  constructor(private readonly onClick: (p: Pos) => void, private readonly onView: () => void = () => {}, private readonly onSlow: () => void = () => {}) {
     this.el.className = 'map3d';
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -60,6 +65,8 @@ export class Map3D {
     this.renderer.toneMappingExposure = 0.95;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // shadows are half of the work, so they are drawn again only when the land, the towns, the armies or the view change
+    this.renderer.shadowMap.autoUpdate = false;
     this.canvas = this.renderer.domElement;
     this.canvas.className = 'map3d-canvas';
     this.canvas.setAttribute('role', 'img');
@@ -302,7 +309,8 @@ export class Map3D {
       this.scene.remove(this.land);
       this.land.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     }
-    const map = state.map, M = MARGIN, gw = map.width + 2 * M, gh = map.height + 2 * M, seg = 8;
+    // 6 steps to a field (5 on a phone): the land and its drawing layer are most of the triangles in the scene
+    const map = state.map, M = MARGIN, gw = map.width + 2 * M, gh = map.height + 2 * M, seg = this.tick > 40 ? 5 : 6;
     const land = new THREE.Group();
     const geo = new THREE.PlaneGeometry(gw, gh, gw * seg, gh * seg);
     geo.rotateX(-Math.PI / 2);
@@ -621,9 +629,26 @@ export class Map3D {
 
   // ---------------- drawing ----------------
 
+  /** Three seconds after the start counts frames for four seconds; a tab in the background starts the count again. */
+  private watchPace(now: number): void {
+    if (this.paceDone || this.still || now === 0) return;
+    const p = this.pace;
+    if (!p || now - p.prev > 4000 || document.hidden) {
+      this.pace = { from: now + 3000, prev: now, frames: 0 };
+      return;
+    }
+    p.prev = now;
+    if (now < p.from) return;
+    p.frames++;
+    if (now - p.from < 4000) return;
+    this.paceDone = true;
+    if (tooSlow(p.frames, now - p.from)) this.onSlow();
+  }
+
   private loop(now: number): void {
     this.frame = requestAnimationFrame((t) => this.loop(t));
     if (!this.el.isConnected) return;
+    this.watchPace(now);
     if (Math.abs(this.azGoal - this.az) > 0.001) {
       this.az += (this.azGoal - this.az) * 0.15;
       this.standArmies();
@@ -650,14 +675,21 @@ export class Map3D {
         p.needsUpdate = true;
       });
       this.ring.scale.setScalar(this.ringSize * (1 + Math.sin(t * 4) * 0.04));
-      this.needs = true;
+      this.anim = true;
     }
-    if (!this.needs) return;
+    if (!this.needs && !this.anim) return;
+    if (this.needs) this.renderer.shadowMap.needsUpdate = true;
     this.needs = false;
+    this.anim = false;
     this.last = now;
     this.placeCamera();
     this.renderer.render(this.scene, this.camera);
   }
+}
+
+/** Says whether a device is too slow for the 3D map: fewer than about 15 frames a second over the measured time. */
+export function tooSlow(frames: number, ms: number): boolean {
+  return ms > 0 && (frames * 1000) / ms < 15;
 }
 
 function clear(g: THREE.Group): void {

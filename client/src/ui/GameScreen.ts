@@ -51,6 +51,7 @@ export class GameScreen {
   private want3d = map3dChosen();
   private readonly zoomBox = h('div', { class: 'zoom' });
   private loader?: HTMLElement;
+  private slowBox?: HTMLElement;
   private state?: GameState;
   private draft: Order[] = [];
   private problems: Problem[] = [];
@@ -146,7 +147,7 @@ export class GameScreen {
           if (!this.map3d) this.mapLoading(false);
           return;
         }
-        this.map3d = new Map3D((p) => this.clickMap(p), () => this.placeSheet());
+        this.map3d = new Map3D((p) => this.clickMap(p), () => this.placeSheet(), () => this.slowMap(true));
       } catch {
         this.want3d = false;
         this.mapLoading(false);
@@ -156,6 +157,7 @@ export class GameScreen {
       this.mapWrap.insertBefore(this.map3d.el, this.mapBox);
       this.mapLoading(false);
     } else if (!on && this.map3d) {
+      this.slowMap(false);
       this.map3d.dispose();
       this.map3d.el.remove();
       this.map3d = undefined;
@@ -166,6 +168,18 @@ export class GameScreen {
     const at = this.selectedPos();
     if (at) this.centreOn(at);
     else this.centreOnCastle();
+  }
+
+  /** A slow device gets a kind question over the 3D map: the flat map is lighter. Asked once, never forced. */
+  private slowMap(on: boolean): void {
+    this.slowBox?.remove();
+    this.slowBox = undefined;
+    if (!on || !this.map3d) return;
+    this.slowBox = h('div', { class: 'map-slow', role: 'status' },
+      h('span', {}, t('game.mapSlow')),
+      h('button', { class: 'btn small', onclick: () => void this.show3d(false, true) }, t('game.mapSlowFlat')),
+      h('button', { class: 'btn small', onclick: () => this.slowMap(false) }, t('game.mapSlowStay')));
+    this.mapWrap.append(this.slowBox);
   }
 
   /** Shows or takes away the "the map is being drawn" card that fills the map's place while the 3D code loads. */
