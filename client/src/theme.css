@@ -339,3 +339,31 @@ svg.avatar { border-radius: 26%; display: block; }
 
 /* the flat map can be smaller than its frame: grass around it, not a black hole */
 .map-scroll { background: #3c8a3c; }
+
+/* the card that stands in for the 3D map while it loads: never the flat map for a blink */
+.map-loading { display: flex; align-items: center; justify-content: center; }
+.map-loading-box { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 28px; border-radius: 18px; background: rgba(255, 248, 225, 0.92); border: 3px solid var(--ink); box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18); font-family: var(--pixel); font-size: 20px; color: var(--ink); }
+.map-loading-box .grosik-svg { animation: map-loading-bob 1s ease-in-out infinite; }
+.map-loading-dots { display: flex; gap: 6px; }
+.map-loading-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--gold-dark); animation: map-loading-dot 1s ease-in-out infinite; }
+.map-loading-dots i:nth-child(2) { animation-delay: 0.15s; }
+.map-loading-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes map-loading-bob { 50% { transform: translateY(-8px); } }
+@keyframes map-loading-dot { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .map-loading-box .grosik-svg, .map-loading-dots i { animation: none; } }
+.zoom[hidden] { display: none; }
+
+/* the other kingdoms and what ties them to you, under the move in the right panel */
+.realms { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 2px solid rgba(255, 255, 255, 0.18); }
+.realm-row { display: flex; flex-direction: column; gap: 3px; padding: 4px 8px; border-radius: 10px; background: var(--parch); border: 2px solid var(--ink); color: var(--ink); }
+.realm-row .row { align-items: center; gap: 4px 6px; flex-wrap: wrap; }
+.realm-row .badge { flex: none; width: 26px; height: 26px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; }
+.realm-row .chip-avatar { margin-right: 0; }
+.realm-name { flex: 1 1 auto; }
+.realm-prestige { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; }
+.realm-row .muted { color: #6b5a3a; }
+.pill.rel-alliance { background: #bfe6a8; border-color: #3f7a2a; }
+.pill.rel-pact { background: #cfe3f7; border-color: #3b6ea5; }
+.pill.rel-trade { background: #ffe7a6; }
+.pill.rel-vassal, .pill.rel-lord { background: #e9d2f4; border-color: #7a4a99; }
+.pill.rel-none { background: #ece4d0; border-color: #a89877; color: #6b5a3a; font-weight: 600; }
