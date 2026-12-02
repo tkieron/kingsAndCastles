@@ -147,7 +147,7 @@ export class Map3D {
   /** Bigger or smaller fields: steps > 0 zoom in. */
   zoomBy(steps: number): void {
     const h = this.el.clientHeight || 600;
-    this.viewH = Math.max(h / 110, Math.min(h / 26, this.viewH / Math.pow(1.25, steps)));
+    this.viewH = Math.max(h / 220, Math.min(h / 26, this.viewH / Math.pow(1.25, steps)));
     this.resize();
     this.onView();
   }
@@ -240,7 +240,7 @@ export class Map3D {
       if (!d) return;
       if (d.pinch && this.pointers.size === 2) {
         const h = this.el.clientHeight || 600;
-        this.viewH = Math.max(h / 110, Math.min(h / 26, (d.viewH * d.pinch) / Math.max(10, this.spread())));
+        this.viewH = Math.max(h / 220, Math.min(h / 26, (d.viewH * d.pinch) / Math.max(10, this.spread())));
         this.resize();
         return;
       }
