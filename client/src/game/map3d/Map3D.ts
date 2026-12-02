@@ -429,7 +429,7 @@ export class Map3D {
     for (const s of state.settlements) {
       const c = colour.get(s.owner) ?? '#ffffff';
       const walls = s.buildings.includes('WALLS');
-      const o = s.castle ? castle(c, walls) : village(c, s.families, walls);
+      const o = s.castle ? castle(c, walls) : village(c, s.families, walls, s.pos.x * 131 + s.pos.y * 17);
       o.position.set(s.pos.x + 0.5, heightAt(state.map, s.pos.x + 0.5, s.pos.y + 0.5), s.pos.y + 0.5);
       o.userData.pos = s.pos;
       const lord = s.castle ? state.kingdoms.find((k) => k.id === s.owner)?.overlord : undefined;
