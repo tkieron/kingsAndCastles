@@ -16,6 +16,7 @@ import { grosikSvg } from './grosik';
 import { castleIcon, icon, moodFace, type IconName } from './art';
 import { avatarSvg, avatarWho } from '../game/avatars';
 import { placeOf, race, standings } from '../game/standings';
+import { relationsOf } from '../game/relations';
 import { clock, eventText, happinessText, kingdomName, ledgerText, niceParams, PALACE_NEWS, palaceMark, orderText, placeName, playerLabel, season, setRealms, vassalNews } from '../game/text';
 import type {
   BuildingType, ChronicleEvent, GameState, KingdomView, Order, Pos, ProposalView, Problem, Rules, SettlementView, TaxRate, TreatyType,
@@ -49,6 +50,7 @@ export class GameScreen {
   private map3d?: Map3D;
   private want3d = map3dChosen();
   private readonly zoomBox = h('div', { class: 'zoom' });
+  private loader?: HTMLElement;
   private state?: GameState;
   private draft: Order[] = [];
   private problems: Problem[] = [];
@@ -93,8 +95,8 @@ export class GameScreen {
   /** Field size the child chose with the zoom buttons; the map grows past it to fill the free width. */
   private zoomBase = 33;
   private readonly resizer = new ResizeObserver(() => this.fitMap());
-  /** The top bar: folded to one slim row of icons (the default), or the full bar with all seven kingdoms. */
-  private barOpen = pref('kc.barOpen', false);
+  /** The top bar: the full bar with all seven kingdoms (the default on a computer), or folded to one slim row of icons. */
+  private barOpen = pref('kc.barOpen', !phone());
   /** The right panel on a computer: open (full, as before) or folded to a narrow strip of icons. */
   private panelOpen = pref('kc.panelOpen', true);
 
@@ -136,16 +138,23 @@ export class GameScreen {
       } catch { /* private window */ }
     }
     if (on && !this.map3d) {
+      // never the flat map for a blink and then a jump to 3D: a loader stands in until the 3D map is ready
+      this.mapLoading(true);
       try {
         const { Map3D } = await import('../game/map3d/Map3D');
-        if (!this.want3d || this.map3d) return;
+        if (!this.want3d || this.map3d) {
+          if (!this.map3d) this.mapLoading(false);
+          return;
+        }
         this.map3d = new Map3D((p) => this.clickMap(p), () => this.placeSheet());
       } catch {
         this.want3d = false;
+        this.mapLoading(false);
         this.renderZoom();
         return;
       }
       this.mapWrap.insertBefore(this.map3d.el, this.mapBox);
+      this.mapLoading(false);
     } else if (!on && this.map3d) {
       this.map3d.dispose();
       this.map3d.el.remove();
@@ -157,6 +166,20 @@ export class GameScreen {
     const at = this.selectedPos();
     if (at) this.centreOn(at);
     else this.centreOnCastle();
+  }
+
+  /** Shows or takes away the "the map is being drawn" card that fills the map's place while the 3D code loads. */
+  private mapLoading(on: boolean): void {
+    if (on && !this.loader) {
+      this.loader = h('div', { class: 'map3d map-loading', role: 'status' },
+        h('div', { class: 'map-loading-box' }, grosikSvg('happy', 84), h('b', {}, t('game.mapLoading')), h('span', { class: 'map-loading-dots' }, h('i'), h('i'), h('i'))));
+      this.mapWrap.insertBefore(this.loader, this.mapBox);
+    } else if (!on) {
+      this.loader?.remove();
+      this.loader = undefined;
+    }
+    this.mapBox.hidden = on || !!this.map3d;
+    this.zoomBox.hidden = on;
   }
 
   private readonly onKey = (e: KeyboardEvent) => {
@@ -1002,7 +1025,34 @@ export class GameScreen {
       case 'ledger': body.append(this.ledgerView()); break;
       case 'chronicle': body.append(this.chronicleView()); break;
     }
-    this.panel.append(body, this.ordersList(), this.readyBox());
+    this.panel.append(body, this.ordersList(), this.readyBox(), this.realmsCard(me));
+  }
+
+  /** Every other kingdom at a glance: how strong it is and what ties it to the child and to the others. */
+  private realmsCard(me: KingdomView): HTMLElement {
+    const s = this.state!;
+    const box = h('section', { class: 'realms' }, h('div', { class: 'label' }, t('realms.title')));
+    const others = s.kingdoms.filter((k) => k.id !== me.id).sort((a, b) => b.prestige - a.prestige);
+    for (const k of others) {
+      const ties = relationsOf(s, me.id, k.id);
+      const pills: HTMLElement[] = [];
+      if (ties.lord === 'mine') pills.push(h('span', { class: 'pill rel-vassal' }, t('realms.myVassal')));
+      if (ties.lord === 'theirs') pills.push(h('span', { class: 'pill rel-lord' }, t('realms.myLord')));
+      for (const type of ties.withMe) pills.push(h('span', { class: `pill rel-${type.toLowerCase()}` }, t(`t.${type}`)));
+      if (!pills.length) pills.push(h('span', { class: 'pill rel-none' }, t('realms.noTies')));
+      box.append(h('div', { class: 'realm-row' },
+        h('div', { class: 'row' },
+          k.controller === 'HUMAN' && k.avatar !== undefined
+            ? h('span', { class: 'chip-avatar', style: `border-color:${k.color}` }, avatarSvg(k.avatar, 26))
+            : h('span', { class: 'badge', style: `background:${k.color};color:${inkOn(k.color)}` }, kingdomName(k.id).charAt(0)),
+          h('b', { class: 'realm-name' }, kingdomName(k.id)),
+          ...pills,
+          h('span', { class: 'realm-prestige', title: t('w.prestige') }, icon('trophy', 16), String(k.prestige))),
+        ...ties.withOthers.map((o) => h('div', { class: 'small muted' },
+          `${t(`t.${o.type}`)}: ${o.with.map(kingdomName).join(', ')}`)),
+        ties.lordOther ? h('div', { class: 'small muted' }, t('realms.vassalOf', { name: kingdomName(ties.lordOther) })) : null));
+    }
+    return box;
   }
 
   // ------------------------------------------------------------------ tab: selection
