@@ -2,6 +2,7 @@
 // Castles, villages, the mine, bridge and ruins, and the armies (a figure on a disc in the kingdom's colour,
 // with a round badge above it showing what kind of army it is).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { UnitType } from '../../types';
 import { drawUnitIcon } from '../unitIcon';
 import { seeded, vnoise } from './terrain';
@@ -31,6 +32,8 @@ class Kit {
   readonly gold = new THREE.MeshStandardMaterial({ color: col('#ffcf3f'), metalness: 0.6, roughness: 0.3, emissive: col('#4a3000') });
   readonly metal = new THREE.MeshStandardMaterial({ color: col('#b8bec8'), metalness: 0.7, roughness: 0.35 });
   readonly skin = new THREE.MeshStandardMaterial({ color: col('#f1c9a5'), roughness: 0.8 });
+  /** One material for every plain-coloured part of a baked model: the colour sits in the vertices. */
+  readonly paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   readonly field: THREE.Material;
   readonly roofTex: THREE.Texture;
   private readonly cache = new Map<string, THREE.Material>();
@@ -204,7 +207,7 @@ export function castle(color: string, walls: boolean): THREE.Group {
     g.add(banner);
   }
   if (walls) g.add(outerWalls(roof));
-  return shadows(g);
+  return bake(shadows(g));
 }
 
 /** The Walls building: a lower ring of walls with small towers around a castle or village. */
@@ -229,49 +232,393 @@ function outerWalls(roof: THREE.Material): THREE.Group {
   return g;
 }
 
-function house(color: string, w: number, d: number, hgt: number): THREE.Group {
-  const k = K(), g = new THREE.Group();
-  const b = box(w, hgt, d, k.plaster);
-  b.position.y = hgt / 2;
-  const r = prism(d * 1.25, hgt * 0.9, w * 1.15, k.roof(color));
-  r.rotation.y = Math.PI / 2;
-  r.position.y = hgt;
-  const ch = box(0.03, 0.1, 0.03, k.stone);
-  ch.position.set(w * 0.25, hgt + 0.08, d * 0.15);
-  const door = box(0.04, 0.07, 0.005, k.dark);
-  door.position.set(0, 0.035, d / 2 + 0.003);
-  g.add(b, r, ch, door);
+/** Joins the still parts of a model into one mesh per material, so a rich town costs only a few draw calls. Flags keep waving. */
+function bake<T extends THREE.Object3D>(g: T): T {
+  g.updateMatrixWorld(true);
+  const white = new THREE.Color(1, 1, 1);
+  const by = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const gone: THREE.Mesh[] = [];
+  g.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || Array.isArray(m.material) || flags.includes(m)) return;
+    const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv') geo.deleteAttribute(name);
+    geo.applyMatrix4(m.matrixWorld);
+    // plain colours go into one mesh painted by vertex; only the textured parts keep their own material
+    const std = m.material as THREE.MeshStandardMaterial;
+    const plain = std.isMeshStandardMaterial && !std.map && !std.metalness && !std.emissive.getHex() && std.side === THREE.FrontSide;
+    const mat = plain ? K().paint : m.material;
+    const n = geo.attributes.position.count, tint = new Float32Array(n * 3);
+    const c = plain ? std.color : white;
+    for (let i = 0; i < n; i++) tint.set([c.r, c.g, c.b], i * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(tint, 3));
+    const list = by.get(mat) ?? [];
+    list.push(geo);
+    by.set(mat, list);
+    gone.push(m);
+  });
+  for (const m of gone) {
+    m.removeFromParent();
+    m.geometry.dispose();
+  }
+  for (const [mat, list] of by) {
+    const all = mergeGeometries(list);
+    list.forEach((x) => x.dispose());
+    if (!all) continue;
+    if (mat !== K().paint) all.deleteAttribute('color');
+    const mesh = new THREE.Mesh(all, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    g.add(mesh);
+  }
   return g;
 }
 
-/** A village: more houses as more families live there (up to five), a field and a fence. */
-export function village(color: string, families: number, walls: boolean): THREE.Group {
+/** A timber-framed house on a stone footing, with a roof in the kingdom's colour, a chimney, a door and shutters. */
+function house(color: string, w: number, d: number, hgt: number, extra = 0): THREE.Group {
   const k = K(), g = new THREE.Group();
-  const f = box(0.36, 0.02, 0.3, k.field);
-  f.position.set(0.22, 0.01, 0.22);
-  f.rotation.y = 0.1;
-  g.add(f);
-  const spots: [number, number, number, number][] = [[-0.2, -0.15, 0.2, 1], [0.15, -0.22, -0.3, 0.9], [-0.22, 0.2, 0.5, 0.85], [0.05, 0.05, 0, 0.7], [0.3, -0.02, 0.8, 0.75]];
-  const n = Math.max(2, Math.min(spots.length, Math.ceil(families / 2) + 1));
-  for (const [x, z, r, s] of spots.slice(0, n)) {
-    const hs = house(color, 0.2 * s + 0.04, 0.16 * s + 0.03, 0.14 * s + 0.03);
-    hs.position.set(x, 0, z);
-    hs.rotation.y = r;
-    g.add(hs);
+  const foot = box(w + 0.014, 0.03, d + 0.014, k.stone);
+  foot.position.y = 0.012;
+  const b = box(w, hgt, d, k.plaster);
+  b.position.y = hgt / 2 + 0.02;
+  const r = prism(d * 1.32, hgt * 0.95, w * 1.2, k.roof(color));
+  r.rotation.y = Math.PI / 2;
+  r.position.y = hgt + 0.02;
+  // a dark beam under the eaves and along the ridge gives the roof an edge
+  const ridge = box(w * 1.22, 0.012, 0.014, k.dark);
+  ridge.position.y = hgt * 1.95 + 0.02;
+  const ch = box(0.034, 0.13, 0.034, k.stone);
+  ch.position.set(w * 0.27, hgt + 0.1, d * 0.16);
+  const pot = box(0.04, 0.012, 0.04, k.dark);
+  pot.position.set(w * 0.27, hgt + 0.17, d * 0.16);
+  const frame = box(0.056, 0.086, 0.006, k.wood);
+  frame.position.set(0, 0.062, d / 2 + 0.002);
+  const door = box(0.04, 0.074, 0.008, k.dark);
+  door.position.set(0, 0.056, d / 2 + 0.004);
+  const step = box(0.07, 0.012, 0.03, k.stone);
+  step.position.set(0, 0.012, d / 2 + 0.02);
+  g.add(foot, b, r, ridge, ch, pot, frame, door, step);
+  for (const sx of [-1, 1]) {
+    const sh = box(0.012, 0.04, 0.005, k.plain(color));
+    sh.position.set(sx * w * 0.36, hgt * 0.62 + 0.02, d / 2 + 0.003);
+    g.add(sh);
   }
-  const hay = cyl(0.04, 0.05, 0.06, k.plain('#d8b850'), 8);
-  hay.position.set(0.35, 0.03, -0.25);
-  g.add(hay);
-  for (let i = 0; i < 6; i++) {
+  if (extra === 1) {
+    // a lean-to shed with firewood
+    const shed = box(w * 0.5, hgt * 0.55, 0.07, k.wood);
+    shed.position.set(-w * 0.2, hgt * 0.28 + 0.01, -d / 2 - 0.035);
+    const lid = box(w * 0.56, 0.012, 0.09, k.dark);
+    lid.position.set(-w * 0.2, hgt * 0.57, -d / 2 - 0.04);
+    lid.rotation.x = -0.3;
+    g.add(shed, lid);
+    for (let i = 0; i < 3; i++) {
+      const log = cyl(0.012, 0.012, 0.06, k.trunk, 6);
+      log.rotation.z = Math.PI / 2;
+      log.position.set(w * 0.3, 0.014 + (i === 2 ? 0.02 : 0), -d / 2 - 0.03 + (i === 2 ? 0.012 : i * 0.024));
+      g.add(log);
+    }
+  } else if (extra === 2) {
+    // a dormer window in the roof
+    const dm = box(0.05, 0.05, 0.05, k.plaster);
+    dm.position.set(-w * 0.2, hgt * 1.35, d * 0.3);
+    const dr = prism(0.07, 0.03, 0.06, k.roof(color));
+    dr.position.set(-w * 0.2, hgt * 1.35 + 0.025, d * 0.3);
+    g.add(dm, dr);
+  }
+  return g;
+}
+
+/** A small villager: the army figure, smaller, in plain clothes. */
+function villager(r: () => number): THREE.Group {
+  const cloth = ['#8a5a3a', '#5d7a4a', '#a8763e', '#6a5a7a', '#9a4a3a', '#4a6a8a'];
+  const p = person(cloth[(r() * cloth.length) | 0], r() < 0.6 ? 'straw' : 'hood');
+  p.scale.setScalar(0.4);
+  p.rotation.y = r() * Math.PI * 2;
+  return p;
+}
+
+function sheep(): THREE.Group {
+  const k = K(), g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.03, 1), k.plain('#f4f0e6', { flatShading: true }));
+  body.scale.set(1.35, 1, 1);
+  body.position.y = 0.04;
+  const head = box(0.02, 0.02, 0.02, k.plain('#3a2f2a'));
+  head.position.set(0.045, 0.045, 0);
+  g.add(body, head);
+  for (const [x, z] of [[-0.02, -0.014], [-0.02, 0.014], [0.02, -0.014], [0.02, 0.014]]) {
+    const leg = box(0.007, 0.022, 0.007, k.plain('#3a2f2a'));
+    leg.position.set(x, 0.011, z);
+    g.add(leg);
+  }
+  return g;
+}
+
+function fence(len: number): THREE.Group {
+  const k = K(), g = new THREE.Group(), n = Math.max(2, Math.round(len / 0.07) + 1);
+  for (let i = 0; i < n; i++) {
     const p = box(0.012, 0.05, 0.012, k.wood);
-    p.position.set(0.02 + i * 0.07, 0.025, 0.4);
+    p.position.set(-len / 2 + (i * len) / (n - 1), 0.025, 0);
     g.add(p);
   }
-  const rail = box(0.38, 0.01, 0.008, k.wood);
-  rail.position.set(0.2, 0.04, 0.4);
-  g.add(rail);
-  if (walls) g.add(outerWalls(k.roof(color)));
-  return shadows(g);
+  for (const y of [0.022, 0.042]) {
+    const rail = box(len, 0.008, 0.006, k.wood);
+    rail.position.y = y;
+    g.add(rail);
+  }
+  return g;
+}
+
+function well(): THREE.Group {
+  const k = K(), g = new THREE.Group();
+  const ring = cyl(0.04, 0.045, 0.045, k.stone, 10);
+  ring.position.y = 0.022;
+  const water = cyl(0.03, 0.03, 0.004, k.plain('#2a5a8a', { roughness: 0.3 }), 10);
+  water.position.y = 0.046;
+  g.add(ring, water);
+  for (const x of [-0.035, 0.035]) {
+    const post = box(0.008, 0.09, 0.008, k.wood);
+    post.position.set(x, 0.07, 0);
+    g.add(post);
+  }
+  const roof = prism(0.1, 0.035, 0.07, k.wood);
+  roof.position.y = 0.11;
+  const bucket = cyl(0.01, 0.008, 0.016, k.wood, 6);
+  bucket.position.y = 0.07;
+  g.add(roof, bucket);
+  return g;
+}
+
+function scarecrow(): THREE.Group {
+  const k = K(), g = new THREE.Group();
+  const post = box(0.008, 0.11, 0.008, k.wood);
+  post.position.y = 0.055;
+  const arms = box(0.08, 0.008, 0.008, k.wood);
+  arms.position.y = 0.085;
+  const coat = box(0.035, 0.04, 0.014, k.plain('#9a4a3a'));
+  coat.position.y = 0.075;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), k.plain('#d8b850'));
+  head.position.y = 0.118;
+  const hat = cyl(0.004, 0.022, 0.02, k.plain('#4a3018'), 8);
+  hat.position.y = 0.136;
+  g.add(post, arms, coat, head, hat);
+  return g;
+}
+
+function cart(): THREE.Group {
+  const k = K(), g = new THREE.Group();
+  const bed = box(0.08, 0.02, 0.045, k.wood);
+  bed.position.y = 0.035;
+  const load = box(0.065, 0.02, 0.035, k.plain('#d8b850'));
+  load.position.y = 0.055;
+  const shaft = box(0.06, 0.006, 0.006, k.wood);
+  shaft.position.set(0.065, 0.03, 0);
+  g.add(bed, load, shaft);
+  for (const z of [-0.027, 0.027]) {
+    const wheel = cyl(0.022, 0.022, 0.006, k.dark, 10);
+    wheel.rotation.x = Math.PI / 2;
+    wheel.position.set(-0.01, 0.022, z);
+    g.add(wheel);
+  }
+  return g;
+}
+
+/** A market stall with a striped awning in the kingdom's colour: a village that has grown. */
+function stall(color: string): THREE.Group {
+  const k = K(), g = new THREE.Group();
+  const table = box(0.1, 0.008, 0.05, k.wood);
+  table.position.y = 0.04;
+  g.add(table);
+  for (const [x, z] of [[-0.045, -0.02], [0.045, -0.02], [-0.045, 0.02], [0.045, 0.02]]) {
+    const leg = box(0.007, 0.1, 0.007, k.wood);
+    leg.position.set(x, 0.05, z);
+    g.add(leg);
+  }
+  for (let i = 0; i < 4; i++) {
+    const strip = box(0.028, 0.006, 0.075, k.plain(i % 2 ? '#fff6e0' : color));
+    strip.position.set(-0.042 + i * 0.028, 0.104, 0.004);
+    strip.rotation.x = 0.25;
+    g.add(strip);
+  }
+  for (const [x, c] of [[-0.03, '#d04a3a'], [0, '#e8a030'], [0.03, '#7ab040']] as const) {
+    const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 5), k.plain(c));
+    fruit.position.set(x, 0.052, 0);
+    g.add(fruit);
+  }
+  return g;
+}
+
+/** A windmill: the sign of a Farm. The sails stand still (they are part of the baked model). */
+function windmill(color: string): THREE.Group {
+  const k = K(), g = new THREE.Group();
+  const body = cyl(0.045, 0.07, 0.24, k.stone, 10);
+  body.position.y = 0.12;
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.08, 10), k.roof(color));
+  cap.position.y = 0.28;
+  const door = box(0.03, 0.05, 0.006, k.dark);
+  door.position.set(0, 0.03, 0.068);
+  const hub = box(0.016, 0.016, 0.03, k.dark);
+  hub.position.set(0, 0.24, 0.06);
+  g.add(body, cap, door, hub);
+  for (let i = 0; i < 4; i++) {
+    const arm = new THREE.Group();
+    const spar = box(0.008, 0.17, 0.006, k.wood);
+    spar.position.y = 0.085;
+    const sail = box(0.04, 0.12, 0.004, k.plain('#f3ead2'));
+    sail.position.set(0.022, 0.1, 0);
+    arm.add(spar, sail);
+    arm.position.set(0, 0.24, 0.075);
+    arm.rotation.z = Math.PI / 4 + (i * Math.PI) / 2;
+    g.add(arm);
+  }
+  return g;
+}
+
+/** A small chapel with a bell tower: a village that has grown into a little town. */
+function chapel(color: string): THREE.Group {
+  const k = K(), g = new THREE.Group();
+  const nave = box(0.1, 0.1, 0.16, k.stone);
+  nave.position.set(0, 0.05, 0.02);
+  const roof = prism(0.13, 0.07, 0.17, k.roof(color));
+  roof.position.set(0, 0.1, 0.02);
+  const tower = box(0.08, 0.3, 0.08, k.stone);
+  tower.position.set(0, 0.15, -0.09);
+  const bell = box(0.05, 0.04, 0.084, k.dark);
+  bell.position.set(0, 0.25, -0.09);
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.16, 4), k.roof(color));
+  spire.rotation.y = Math.PI / 4;
+  spire.position.set(0, 0.38, -0.09);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), k.gold);
+  ball.position.set(0, 0.47, -0.09);
+  const door = box(0.03, 0.055, 0.006, k.dark);
+  door.position.set(0, 0.03, 0.102);
+  g.add(nave, roof, tower, bell, spire, ball, door);
+  return g;
+}
+
+/** The Inn: a taller house with a second floor, a hanging sign and benches in front. */
+function inn(color: string): THREE.Group {
+  const k = K(), g = house(color, 0.24, 0.18, 0.21, 2);
+  const beam = box(0.242, 0.014, 0.182, k.wood);
+  beam.position.y = 0.125;
+  const arm = box(0.006, 0.006, 0.07, k.dark);
+  arm.position.set(0.09, 0.17, 0.125);
+  const sign = box(0.05, 0.04, 0.006, k.plain('#e8b030'));
+  sign.position.set(0.09, 0.145, 0.155);
+  const mug = box(0.02, 0.02, 0.008, k.plain('#7a4a22'));
+  mug.position.set(0.09, 0.145, 0.156);
+  const bench = box(0.09, 0.012, 0.02, k.wood);
+  bench.position.set(-0.07, 0.03, 0.12);
+  const barrel = cyl(0.018, 0.018, 0.04, k.trunk, 8);
+  barrel.position.set(0.11, 0.02, 0.11);
+  g.add(beam, arm, sign, mug, bench, barrel);
+  return g;
+}
+
+/** The Barracks: a striped tent, a banner, a rack of spears and an archery target. */
+function barracks(color: string): THREE.Group {
+  const k = K(), g = new THREE.Group();
+  const tent = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.14, 6), k.plain('#efe3c4', { flatShading: true }));
+  tent.position.y = 0.07;
+  const top = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.065, 6), k.plain(color, { flatShading: true }));
+  top.position.y = 0.125;
+  const flap = box(0.04, 0.07, 0.006, k.dark);
+  flap.position.set(0, 0.035, 0.085);
+  const pole = cyl(0.005, 0.005, 0.26, k.dark, 5);
+  pole.position.set(0.12, 0.13, -0.04);
+  const banner = box(0.06, 0.045, 0.004, k.plain(color));
+  banner.position.set(0.152, 0.235, -0.04);
+  g.add(tent, top, flap, pole, banner);
+  for (let i = 0; i < 3; i++) {
+    const spear = cyl(0.003, 0.003, 0.13, k.wood, 4);
+    spear.position.set(-0.13 + i * 0.012, 0.065, 0.06);
+    spear.rotation.z = -0.15 + i * 0.15;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.018, 4), k.metal);
+    tip.position.set(-0.13 + i * 0.012 + (-0.15 + i * 0.15) * -0.065, 0.136, 0.06);
+    g.add(spear, tip);
+  }
+  const stand = box(0.008, 0.07, 0.008, k.wood);
+  stand.position.set(0.02, 0.035, 0.16);
+  g.add(stand);
+  ['#f4f0e6', '#d04a3a', '#f4f0e6', '#d04a3a'].forEach((c, i) => {
+    const ring = cyl(0.04 - i * 0.01, 0.04 - i * 0.01, 0.006 + i * 0.002, k.plain(c), 12);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(0.02, 0.07, 0.165);
+    g.add(ring);
+  });
+  return g;
+}
+
+/** How big a village looks: a hamlet (up to 3 families), a village (4 to 6) or a small town (7 and more). */
+export function villageSize(families: number): 1 | 2 | 3 {
+  return families >= 7 ? 3 : families >= 4 ? 2 : 1;
+}
+
+/**
+ * A village that grows in clear steps. A hamlet has two timber houses, a well and a vegetable patch; a village has
+ * four houses, a wheat field and more people and sheep; a small town adds a chapel with a bell tower.
+ * What the child builds is there to see: a windmill for the Farm, a tall house with a sign for the Inn, stalls for
+ * the Market, a tent with a banner for the Barracks, and the Walls around it all.
+ * `seed` makes every village a little different, always the same for the same place.
+ */
+export function village(color: string, families: number, buildings: readonly string[] = [], seed = 1): THREE.Group {
+  const k = K(), g = new THREE.Group(), r = seeded(seed * 7919 + 13);
+  const size = villageSize(families), has = (b: string) => buildings.includes(b);
+  const put = <T extends THREE.Object3D>(o: T, x: number, z: number, rot = 0, y = 0): T => {
+    o.position.set(x, y, z);
+    o.rotation.y = rot;
+    g.add(o);
+    return o;
+  };
+  // the trodden yard grows with the village
+  put(cyl(0.2 + size * 0.05, 0.23 + size * 0.05, 0.012, k.plain('#b59863', { roughness: 1 }), 14), -0.04, -0.03, 0, 0.006);
+  // a vegetable patch from the start
+  put(box(0.24, 0.016, 0.2, k.plain('#6f5433', { roughness: 1 })), -0.3, 0.3, -0.05, 0.008);
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 4; j++) {
+      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.014, 0), k.plain(i % 2 ? '#5fa03a' : '#8ab83e', { flatShading: true }));
+      put(leaf, -0.39 + i * 0.058, 0.225 + j * 0.05, r() * 3, 0.022);
+    }
+  }
+  put(fence(0.26), -0.445, 0.3, Math.PI / 2);
+  // a wheat field with a scarecrow: for a village, or as soon as there is a Farm
+  if (size > 1 || has('FARM')) {
+    put(box(0.34, 0.03, 0.26, k.field), 0.25, 0.27, 0.06, 0.015);
+    put(fence(0.9), 0, 0.445);
+    put(fence(0.26), 0.445, 0.3, Math.PI / 2);
+    put(scarecrow(), 0.3, 0.3, 0.4 + r(), 0.02);
+    for (const [x, z, s] of [[0.1, 0.2, 1], [0.16, 0.36, 0.75]]) {
+      const hay = put(cyl(0.012, 0.045, 0.07, k.plain('#d8b850', { flatShading: true }), 8), x, z, 0, 0.03 + 0.035 * s);
+      hay.scale.setScalar(s);
+    }
+  } else put(fence(0.3), -0.3, 0.445);
+  if (has('FARM')) put(windmill(color), -0.38, -0.4, 0.5);
+  // houses: two in a hamlet, four in a village and a town; the Inn and the Barracks take a house's place
+  const spots: [number, number, number, number][] = [[-0.25, -0.2, 0.25, 1], [0.07, -0.31, -0.25, 0.92], [0.35, -0.12, 1.25, 0.8], [-0.37, 0.05, 1.7, 0.7]];
+  spots.slice(0, size === 1 ? 2 : 4).forEach(([x, z, rot, s], i) => {
+    const turn = rot + (r() - 0.5) * 0.3;
+    if (i === 1 && has('INN')) put(inn(color), x, z, turn);
+    else if (i === 3 && has('BARRACKS')) return;
+    else put(house(color, 0.2 * s + 0.04, 0.16 * s + 0.03, 0.14 * s + 0.03, i === 0 ? 2 : i === 1 ? 1 : 0), x, z, turn);
+  });
+  if (has('BARRACKS')) put(barracks(color), -0.36, 0.03, 0.6);
+  if (size === 3) put(chapel(color), 0.36, -0.38, -0.5);
+  put(well(), 0.08, -0.02);
+  put(cart(), -0.16, 0.14, 0.5 + r());
+  for (let i = 0; i < size; i++) put(sheep(), 0.14 + r() * 0.22, 0.07 + i * 0.03 - r() * 0.02, r() * 6);
+  if (has('MARKET')) {
+    put(stall(color), -0.1, -0.02, 0.5);
+    put(stall(color), 0.21, -0.02, -0.6);
+  }
+  // villagers in the yard and in the fields: two, three or five
+  const people = size === 1 ? 2 : size === 2 ? 3 : 5;
+  const stand: [number, number][] = [[-0.03, -0.14], [-0.28, 0.24], [0.16, 0.26], [0.2, -0.1], [-0.2, 0.0]];
+  for (let i = 0; i < people; i++) put(villager(r), stand[i][0] + (r() - 0.5) * 0.04, stand[i][1] + (r() - 0.5) * 0.04, r() * 6, i === 1 || i === 2 ? 0.02 : 0.01);
+  for (let i = 0; i < 4; i++) {
+    const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.03 + r() * 0.015, 0), k.plain(i % 2 ? '#4f8f3a' : '#6fa544', { flatShading: true }));
+    put(bush, 0.4 + r() * 0.05, 0.02 + i * 0.03 - (i > 1 ? 0.5 : 0) + r() * 0.03, r() * 3, 0.02);
+  }
+  if (has('WALLS')) g.add(outerWalls(k.roof(color)));
+  return bake(shadows(g));
 }
 
 export function mine(): THREE.Group {
@@ -505,26 +852,47 @@ export function trees(spots: { x: number; z: number; y: number; leafy: boolean; 
   const pineB = new THREE.ConeGeometry(0.13, 0.34, 7); pineB.translate(0, 0.64, 0);
   const trunk = new THREE.CylinderGeometry(0.025, 0.035, 0.25, 5); trunk.translate(0, 0.12, 0);
   const crown = new THREE.IcosahedronGeometry(0.19, 1); crown.translate(0, 0.42, 0);
+  // a second, smaller ball of leaves makes a fuller crown; birches are slim and pale
+  const crownB = new THREE.IcosahedronGeometry(0.13, 1); crownB.translate(0.1, 0.36, 0.05);
+  const bushGeo = new THREE.IcosahedronGeometry(0.07, 0); bushGeo.translate(0, 0.04, 0);
   const flat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
-  const make = (geo: THREE.BufferGeometry, mat: THREE.Material, list: typeof spots, tint?: (v: number) => THREE.Color) => {
+  const bark = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+  const birch = (p: (typeof spots)[number]) => p.leafy && p.v > 0.72;
+  const make = (geo: THREE.BufferGeometry, mat: THREE.Material, list: typeof spots, tint?: (v: number, p: (typeof spots)[number]) => THREE.Color, place?: (p: (typeof spots)[number]) => void) => {
     if (!list.length) return;
     const m = new THREE.InstancedMesh(geo, mat, list.length);
     list.forEach((p, i) => {
       dummy.position.set(p.x, p.y - 0.02, p.z);
       dummy.rotation.set(0, p.v * 6, 0);
       dummy.scale.set(p.s, p.s * (0.9 + p.v * 0.25), p.s);
+      place?.(p);
       dummy.updateMatrix();
       m.setMatrixAt(i, dummy.matrix);
-      if (tint) m.setColorAt(i, tint(p.v));
+      if (tint) m.setColorAt(i, tint(p.v, p));
     });
     m.castShadow = true;
     m.receiveShadow = true;
     g.add(m);
   };
-  make(trunk, K().trunk, spots);
+  make(trunk, bark, spots, (_, p) => (birch(p) ? col('#e8e4d8') : col('#6b4424')), (p) => {
+    if (birch(p)) dummy.scale.set(p.s * 0.7, p.s * 1.5, p.s * 0.7);
+  });
   make(pineA, flat, pines, (v) => col('#24603a').lerp(col('#3a7d3e'), v));
   make(pineB, flat, pines, (v) => col('#2d7040').lerp(col('#4a8f48'), v));
-  make(crown, flat, leafy, (v) => col('#3f8a34').lerp(col('#8bb83a'), v * v));
+  const leaf = (v: number, p: (typeof spots)[number]) => (birch(p) ? col('#9cc94a').lerp(col('#c9d85a'), (v - 0.72) * 3) : col('#2f7a30').lerp(col('#7fb23a'), v * v * 1.6));
+  make(crown, flat, leafy, leaf, (p) => {
+    if (birch(p)) {
+      dummy.position.y += 0.1 * p.s;
+      dummy.scale.set(p.s * 0.72, p.s * 1.15, p.s * 0.72);
+    }
+  });
+  make(crownB, flat, leafy.filter((p) => !birch(p)), (v, p) => leaf(v, p).offsetHSL(0, 0, 0.04));
+  // bushes at the foot of some trees
+  make(bushGeo, flat, spots.filter((p) => (p.v * 10) % 1 < 0.35), (v) => col('#3f7f35').lerp(col('#7aa63e'), v), (p) => {
+    dummy.position.x += Math.cos(p.v * 40) * 0.13;
+    dummy.position.z += Math.sin(p.v * 40) * 0.13;
+    dummy.scale.set(p.s * 0.9, p.s * 0.7, p.s * 0.9);
+  });
   return g;
 }
 

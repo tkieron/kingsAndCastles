@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { GameState, Pos } from '../../types';
 import { samePos, territory } from '../rules';
 import type { Overlay } from '../MapCanvas';
-import { army, bridge, castle, flags, grain, mine, rocks, ruins, trees, vassalCrown, village, waterNormals } from './models';
+import { army, bridge, castle, flags, grain, mine, rocks, ruins, trees, vassalCrown, village, villageSize, waterNormals } from './models';
 import { borderSides, codeAt, fbm, fieldAt, heightAt, inMap, isWater, MARGIN, seeded, WATER_Y } from './terrain';
 
 /** The camera looks down at this angle (radians above the ground). */
@@ -115,7 +115,7 @@ export class Map3D {
       this.buildLand(state);
     }
     const colour = new Map(state.kingdoms.map((k) => [k.id, k.color]));
-    const tk = JSON.stringify(state.settlements.map((s) => [s.pos, s.owner, s.castle, s.families, s.buildings.includes('WALLS'), colour.get(s.owner)]))
+    const tk = JSON.stringify(state.settlements.map((s) => [s.pos, s.owner, s.castle, s.castle ? 0 : villageSize(s.families), s.castle ? s.buildings.includes('WALLS') : [...s.buildings].sort(), colour.get(s.owner)]))
       + JSON.stringify(state.kingdoms.map((k) => k.overlord ?? ''));
     if (tk !== this.townKey) {
       this.townKey = tk;
@@ -147,7 +147,7 @@ export class Map3D {
   /** Bigger or smaller fields: steps > 0 zoom in. */
   zoomBy(steps: number): void {
     const h = this.el.clientHeight || 600;
-    this.viewH = Math.max(h / 110, Math.min(h / 26, this.viewH / Math.pow(1.25, steps)));
+    this.viewH = Math.max(h / 220, Math.min(h / 26, this.viewH / Math.pow(1.25, steps)));
     this.resize();
     this.onView();
   }
@@ -240,7 +240,7 @@ export class Map3D {
       if (!d) return;
       if (d.pinch && this.pointers.size === 2) {
         const h = this.el.clientHeight || 600;
-        this.viewH = Math.max(h / 110, Math.min(h / 26, (d.viewH * d.pinch) / Math.max(10, this.spread())));
+        this.viewH = Math.max(h / 220, Math.min(h / 26, (d.viewH * d.pinch) / Math.max(10, this.spread())));
         this.resize();
         return;
       }
@@ -429,7 +429,7 @@ export class Map3D {
     for (const s of state.settlements) {
       const c = colour.get(s.owner) ?? '#ffffff';
       const walls = s.buildings.includes('WALLS');
-      const o = s.castle ? castle(c, walls) : village(c, s.families, walls);
+      const o = s.castle ? castle(c, walls) : village(c, s.families, s.buildings, s.pos.x * 131 + s.pos.y * 17);
       o.position.set(s.pos.x + 0.5, heightAt(state.map, s.pos.x + 0.5, s.pos.y + 0.5), s.pos.y + 0.5);
       o.userData.pos = s.pos;
       const lord = s.castle ? state.kingdoms.find((k) => k.id === s.owner)?.overlord : undefined;
