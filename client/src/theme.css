@@ -122,8 +122,9 @@ select.input { cursor: pointer; }
 }
 .home-inner { max-width: 880px; width: 100%; margin: 0 auto; padding: 0 16px 56px; display: flex; flex-direction: column; gap: 16px; position: relative; }
 .hero {
-  position: relative; height: clamp(250px, 44vh, 400px); display: flex; justify-content: center;
-  background: #8fd0f5 url('./assets/scene.svg') center bottom / cover no-repeat; transition: height 0.25s ease;
+  /* as tall as the picture needs at this width (it is 1600 by 600), so a wide screen does not cut the castle */
+  position: relative; height: max(250px, min(37.5vw, 52vh)); display: flex; justify-content: center;
+  background: #8fd0f5 url('./assets/scene.svg') center 75% / cover no-repeat; transition: height 0.25s ease;
 }
 .hero-inner { max-width: 880px; width: 100%; padding: 14px 16px 0; display: flex; flex-direction: column; justify-content: space-between; }
 .hero-title { display: flex; align-items: center; gap: 12px; }
@@ -318,7 +319,7 @@ svg.avatar { border-radius: 26%; display: block; }
 .who-pick svg { border: 2px solid #fff; border-radius: 50%; width: 34px; height: 34px; }
 
 @media (max-width: 900px) {
-  .hero { height: clamp(230px, 36vh, 300px); }
+  .hero { height: clamp(230px, 36vh, 300px); background-position: center bottom; }
   .hero.compact, .lobby .hero { height: 78px; }
   .hero-title svg { width: 52px; height: 52px; }
   .hero.compact .hero-title svg, .lobby .hero-title svg { width: 44px; height: 44px; }
@@ -335,3 +336,6 @@ svg.avatar { border-radius: 26%; display: block; }
   .hero, .choice, .kind-btn, .btn, .btn-ready { transition: none; }
   .hero-grosik { animation: none; }
 }
+
+/* the flat map can be smaller than its frame: grass around it, not a black hole */
+.map-scroll { background: #3c8a3c; }

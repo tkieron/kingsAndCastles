@@ -223,6 +223,8 @@ export const pl: Record<Key, string> = {
   'game.saved': 'Rozkazy zapisane',
   'game.offline': 'Brak połączenia. Próbuję ponownie…',
   'game.over': 'Koniec gry!',
+  'game.overHint': 'Ta gra jest skończona, więc nie ma już ruchów ani podpowiedzi Grosika.',
+  'game.playAgain': 'Zagraj jeszcze raz',
   'game.winner': 'Wygrywa: {names}',
   'game.win.economic': 'Wielki Pałac gotowy i {gold} złota w skarbcu.',
   'game.win.military': 'Rządzi czterema królestwami.',

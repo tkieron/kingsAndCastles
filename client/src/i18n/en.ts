@@ -227,6 +227,8 @@ export const en = {
   'game.saved': 'Orders saved',
   'game.offline': 'No connection. Trying again…',
   'game.over': 'The game is over!',
+  'game.overHint': 'This game is finished, so there are no more moves or tips from Grosik.',
+  'game.playAgain': 'Play again',
   'game.winner': 'Winner: {names}',
   'game.win.economic': 'The Great Palace finished and {gold} gold in the treasury.',
   'game.win.military': 'Rules four kingdoms.',
