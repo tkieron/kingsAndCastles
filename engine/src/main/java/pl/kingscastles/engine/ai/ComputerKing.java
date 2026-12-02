@@ -26,9 +26,11 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * A computer king. It gives the same orders a child can give, using simple priorities:
- * Beginner builds and almost never attacks, Advanced balances economy and army,
- * Pro also trades, makes alliances and attacks weak spots.
+ * A computer king. It gives the same orders a child can give, using simple priorities. Every level keeps one
+ * soldier in its castle and fights enemies that come onto its land. Beginner builds and never marches out.
+ * Advanced also marches on a neighbour it clearly outnumbers (mostly its villages). Pro also trades, makes
+ * friends and runs one campaign at a time against the weakest neighbour with a group of soldiers. Kings only
+ * storm a castle with at least twice the enemy's soldiers.
  */
 public final class ComputerKing {
 
@@ -44,6 +46,7 @@ public final class ComputerKing {
         List<Order> wishes = wishes(s, kingdomId, level);
         int armySize = s.unitsOf(kingdomId).size();
         boolean armyFirst = armySize == 0
+                || (s.turn > s.balance.peaceTurns && !intruders(s, Territory.of(s), kingdomId).isEmpty())
                 || (level != Controller.AI_BEGINNER && s.turn > s.balance.peaceTurns && s.turn % 2 == 0);
         return keepValid(s, kingdomId, oneMove(s, kingdomId, wishes, armyFirst));
     }
@@ -143,7 +146,8 @@ public final class ComputerKing {
         // army
         List<Unit> army = s.unitsOf(kingdomId);
         int wanted = switch (level) {
-            case AI_BEGINNER -> 1;
+            // a beginner keeps a guard, and a second soldier once wars can start in earnest
+            case AI_BEGINNER -> s.turn > s.balance.castleProtectedUntilTurn ? 2 : 1;
             case AI_ADVANCED -> 2 + s.turn / 8;
             default -> 3 + s.turn / 6;
         };
@@ -170,20 +174,32 @@ public final class ComputerKing {
             }
         }
 
-        // war
+        // war: one soldier guards the castle, the others defend our land first, then go after a weaker neighbour
         Set<Pos> claimed = new HashSet<>();
+        Optional<Settlement> castle = s.castleOf(kingdomId);
+        List<Pos> intruders = intruders(s, territory, kingdomId);
+        Set<String> prey = prey(s, kingdomId, level);
+        Unit guard = guard(s, kingdomId, castle, intruders);
         for (Unit u : army) {
             if (!u.type.canFight()) {
                 continue;
             }
-            Optional<Pos> target = target(s, territory, u, level);
+            if (u == guard && castle.isPresent() && !u.pos.equals(castle.get().pos)) {
+                // nobody is at home while enemies are near: the nearest soldier hurries back
+                march(s, u, castle.get().pos, claimed, false).forEach(out::add);
+                continue;
+            }
+            Optional<Pos> target = target(s, territory, u, level, intruders, prey);
             if (target.isEmpty()) {
                 continue;
             }
             if (u.pos.isNeighbour(target.get())) {
-                out.add(new Order.Attack(u.id, target.get()));
-            } else if (level != Controller.AI_BEGINNER) {
-                stepTowards(s, u, target.get(), claimed).ifPresent(step -> out.add(new Order.Move(u.id, List.of(step))));
+                // the guard fights from the castle but never walks out of it
+                if (u != guard || s.unitAt(target.get()).isPresent()) {
+                    out.add(new Order.Attack(u.id, target.get()));
+                }
+            } else if (level != Controller.AI_BEGINNER && u != guard) {
+                march(s, u, target.get(), claimed, true).forEach(out::add);
             }
         }
 
@@ -299,39 +315,173 @@ public final class ComputerKing {
         return Optional.empty();
     }
 
-    /** Beginner only hits enemies standing in its own land; others look up to 6 fields away. */
-    private static Optional<Pos> target(GameState s, Territory territory, Unit u, Controller level) {
-        int range = level == Controller.AI_BEGINNER ? 1 : (level == Controller.AI_ADVANCED ? 4 : 6);
+    /** Fields of our land (or right next to our settlements) where a hostile soldier stands. */
+    static List<Pos> intruders(GameState s, Territory territory, String kingdomId) {
+        List<Pos> out = new ArrayList<>();
+        for (Unit e : s.units) {
+            if (e.type.canFight() && s.hostile(kingdomId, e.owner) && (territory.owns(kingdomId, e.pos)
+                    || s.settlementsOf(kingdomId).stream().anyMatch(st -> st.pos.distance(e.pos) <= 2))) {
+                out.add(e.pos);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Kingdoms this king dares to attack. Beginner: nobody. Advanced: a hostile neighbour it clearly outnumbers
+     * (half as many soldiers again, and at least two of its own to spare beside the castle guard). Pro: one
+     * campaign at a time, against the weakest hostile neighbour, once it has a group of soldiers to send together.
+     */
+    static Set<String> prey(GameState s, String kingdomId, Controller level) {
+        if (level == Controller.AI_BEGINNER) {
+            return Set.of();
+        }
+        int mine = Happiness.soldiers(s, kingdomId);
+        Optional<Pos> home = s.castleOf(kingdomId).map(c -> c.pos);
+        if (home.isEmpty()) {
+            return Set.of();
+        }
+        List<Kingdom> near = s.kingdoms.values().stream()
+                .filter(o -> !o.id.equals(kingdomId) && s.hostile(kingdomId, o.id))
+                // nobody kicks a king who is down: someone else's vassal is left alone
+                .filter(o -> o.overlord == null)
+                .filter(o -> s.settlementsOf(o.id).stream().anyMatch(st -> st.pos.distance(home.get()) <= PREY_DISTANCE))
+                .toList();
+        if (level == Controller.AI_ADVANCED) {
+            Set<String> out = new HashSet<>();
+            for (Kingdom o : near) {
+                int theirs = Happiness.soldiers(s, o.id);
+                if (mine - 1 >= ADVANCED_ATTACKERS && 2 * mine >= 3 * theirs) {
+                    out.add(o.id);
+                }
+            }
+            return out;
+        }
+        if (mine - 1 < PRO_CAMPAIGN) {
+            return Set.of();
+        }
+        return near.stream()
+                .filter(o -> mine > Happiness.soldiers(s, o.id))
+                .min(Comparator.comparingInt((Kingdom o) -> Happiness.soldiers(s, o.id)).thenComparing(o -> o.id))
+                .map(o -> Set.of(o.id)).orElse(Set.of());
+    }
+
+    /** A castle is stormed only by a king at least twice as strong: villages are the usual prize. */
+    private static boolean dareCastle(GameState s, String me, String them) {
+        return Happiness.soldiers(s, me) >= CASTLE_ADVANTAGE * Happiness.soldiers(s, them);
+    }
+
+    /** How many times more soldiers a king wants before it storms a castle. */
+    static final int CASTLE_ADVANTAGE = 2;
+
+    /** How far from our castle a neighbour's settlement may be for us to march on it. */
+    static final int PREY_DISTANCE = 10;
+    /** Soldiers an advanced king wants beside the castle guard before it attacks. */
+    static final int ADVANCED_ATTACKERS = 2;
+    /** Soldiers a pro king gathers beside the castle guard for a campaign. */
+    static final int PRO_CAMPAIGN = 3;
+
+    /**
+     * The soldier who keeps the castle: the one already standing in it, or (when the castle is empty and enemies
+     * are near) the nearest one, who goes home. A king with a single soldier keeps it at home too.
+     */
+    private static Unit guard(GameState s, String kingdomId, Optional<Settlement> castle, List<Pos> intruders) {
+        if (castle.isEmpty()) {
+            return null;
+        }
+        Pos home = castle.get().pos;
+        List<Unit> soldiers = s.unitsOf(kingdomId).stream().filter(u -> u.type.canFight()).toList();
+        Optional<Unit> inside = soldiers.stream().filter(u -> u.pos.equals(home)).findFirst();
+        if (inside.isPresent()) {
+            return inside.get();
+        }
+        if (intruders.isEmpty() && soldiers.size() > 1) {
+            return null;
+        }
+        return soldiers.stream().min(Comparator.comparingInt((Unit u) -> u.pos.distance(home)).thenComparingInt(u -> u.id))
+                .orElse(null);
+    }
+
+    /**
+     * Beginner only hits enemies standing in its own land. Others defend their land first (any distance), then
+     * fight hostile soldiers close by, then march on the settlements and soldiers of the kingdoms they dare to attack.
+     */
+    private static Optional<Pos> target(GameState s, Territory territory, Unit u, Controller level,
+                                        List<Pos> intruders, Set<String> prey) {
+        if (level == Controller.AI_BEGINNER) {
+            return s.units.stream()
+                    .filter(e -> s.hostile(u.owner, e.owner) && u.pos.distance(e.pos) <= 1 && territory.owns(u.owner, e.pos))
+                    .map(e -> e.pos).findFirst();
+        }
+        Comparator<Pos> nearest = Comparator.comparingInt(p -> u.pos.distance(p));
+        Optional<Pos> defend = intruders.stream().min(nearest);
+        if (defend.isPresent()) {
+            return defend;
+        }
+        int range = level == Controller.AI_ADVANCED ? 4 : 6;
         List<Pos> targets = new ArrayList<>();
         for (Unit e : s.units) {
-            if (s.hostile(u.owner, e.owner) && u.pos.distance(e.pos) <= range
-                    && (level != Controller.AI_BEGINNER || territory.owns(u.owner, e.pos))) {
+            if (!s.hostile(u.owner, e.owner)) {
+                continue;
+            }
+            boolean inCastle = s.settlementAt(e.pos).map(st -> st.castle).orElse(false);
+            if (inCastle ? prey.contains(e.owner) && dareCastle(s, u.owner, e.owner) && u.pos.distance(e.pos) <= PREY_DISTANCE
+                    : u.pos.distance(e.pos) <= range || prey.contains(e.owner) && u.pos.distance(e.pos) <= PREY_DISTANCE) {
                 targets.add(e.pos);
             }
         }
-        if (level != Controller.AI_BEGINNER) {
-            for (Settlement st : s.settlements) {
-                boolean castleOpen = !st.castle || s.turn > s.balance.castleProtectedUntilTurn;
-                if (castleOpen && s.hostile(u.owner, st.owner) && u.pos.distance(st.pos) <= range
-                        && s.unitAt(st.pos).isEmpty()) {
-                    targets.add(st.pos);
-                }
+        for (Settlement st : s.settlements) {
+            boolean castleOpen = !st.castle || s.turn > s.balance.castleProtectedUntilTurn;
+            boolean dare = !st.castle || dareCastle(s, u.owner, st.owner);
+            if (castleOpen && dare && prey.contains(st.owner) && s.unitAt(st.pos).isEmpty()) {
+                targets.add(st.pos);
             }
         }
-        return targets.stream().min(Comparator.comparingInt(p -> u.pos.distance(p)));
+        return targets.stream().min(nearest);
     }
 
-    private static Optional<Pos> stepTowards(GameState s, Unit u, Pos goal, Set<Pos> claimed) {
-        Optional<Pos> best = u.pos.neighbours().stream()
+    /**
+     * Walks a soldier towards a goal with all its move points (not just one field), and when it ends next to the
+     * goal and {@code strike} is set, attacks it in the same Army move, the way a child would.
+     */
+    private static List<Order> march(GameState s, Unit u, Pos goal, Set<Pos> claimed, boolean strike) {
+        List<Pos> path = new ArrayList<>();
+        Pos at = u.pos;
+        int points = u.type.move;
+        while (points > 0 && !at.equals(goal) && !(strike && at.isNeighbour(goal))) {
+            Optional<Pos> step = stepFrom(s, u, at, goal, claimed);
+            if (step.isEmpty()) {
+                break;
+            }
+            int cost = s.map.tile(step.get()).moveCost();
+            if (!path.isEmpty() && cost > points) {
+                break;
+            }
+            path.add(step.get());
+            points -= cost;
+            at = step.get();
+        }
+        if (path.isEmpty()) {
+            return List.of();
+        }
+        claimed.add(at);
+        List<Order> out = new ArrayList<>(List.of(new Order.Move(u.id, path)));
+        if (strike && at.isNeighbour(goal)) {
+            out.add(new Order.Attack(u.id, goal));
+        }
+        return out;
+    }
+
+    private static Optional<Pos> stepFrom(GameState s, Unit walker, Pos from, Pos goal, Set<Pos> claimed) {
+        String owner = walker.owner;
+        return from.neighbours().stream()
                 .filter(s.map::passable)
                 .filter(p -> s.unitAt(p).isEmpty() && !claimed.contains(p))
-                .filter(p -> s.settlementAt(p).map(st -> st.owner.equals(u.owner)).orElse(true))
-                .filter(p -> p.distance(goal) < u.pos.distance(goal))
+                .filter(p -> s.settlementAt(p).map(st -> st.owner.equals(owner)).orElse(true))
+                .filter(p -> p.distance(goal) < from.distance(goal))
                 // between equally good steps, take the unit's favourite terrain (forest for archers, hills for spearmen)
                 .min(Comparator.comparingInt((Pos p) -> p.distance(goal))
                         .thenComparingInt(p -> s.balance.favouriteTerrainBonus > 0
-                                && s.map.tile(p).terrain == u.type.favouriteTerrain() ? 0 : 1));
-        best.ifPresent(claimed::add);
-        return best;
+                                && s.map.tile(p).terrain == walker.type.favouriteTerrain() ? 0 : 1));
     }
 }
