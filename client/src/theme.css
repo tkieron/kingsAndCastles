@@ -367,3 +367,6 @@ svg.avatar { border-radius: 26%; display: block; }
 .pill.rel-trade { background: #ffe7a6; }
 .pill.rel-vassal, .pill.rel-lord { background: #e9d2f4; border-color: #7a4a99; }
 .pill.rel-none { background: #ece4d0; border-color: #a89877; color: #6b5a3a; font-weight: 600; }
+
+/* a slow device: a kind question over the 3D map, never a forced switch */
+.map-slow { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; max-width: calc(100% - 24px); padding: 8px 12px; border-radius: 14px; background: rgba(255, 248, 225, 0.96); border: 3px solid var(--ink); color: var(--ink); font-weight: 700; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2); }
