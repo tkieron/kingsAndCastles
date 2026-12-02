@@ -232,11 +232,10 @@ function outerWalls(roof: THREE.Material): THREE.Group {
   return g;
 }
 
-const white = new THREE.Color(1, 1, 1);
-
 /** Joins the still parts of a model into one mesh per material, so a rich town costs only a few draw calls. Flags keep waving. */
 function bake<T extends THREE.Object3D>(g: T): T {
   g.updateMatrixWorld(true);
+  const white = new THREE.Color(1, 1, 1);
   const by = new Map<THREE.Material, THREE.BufferGeometry[]>();
   const gone: THREE.Mesh[] = [];
   g.traverse((o) => {
