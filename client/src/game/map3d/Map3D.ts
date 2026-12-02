@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { GameState, Pos } from '../../types';
 import { samePos, territory } from '../rules';
 import type { Overlay } from '../MapCanvas';
-import { army, bridge, castle, flags, grain, mine, rocks, ruins, trees, vassalCrown, village, waterNormals } from './models';
+import { army, bridge, castle, flags, grain, mine, rocks, ruins, trees, vassalCrown, village, villageSize, waterNormals } from './models';
 import { borderSides, codeAt, fbm, fieldAt, heightAt, inMap, isWater, MARGIN, seeded, WATER_Y } from './terrain';
 
 /** The camera looks down at this angle (radians above the ground). */
@@ -115,7 +115,7 @@ export class Map3D {
       this.buildLand(state);
     }
     const colour = new Map(state.kingdoms.map((k) => [k.id, k.color]));
-    const tk = JSON.stringify(state.settlements.map((s) => [s.pos, s.owner, s.castle, s.families, s.buildings.includes('WALLS'), colour.get(s.owner)]))
+    const tk = JSON.stringify(state.settlements.map((s) => [s.pos, s.owner, s.castle, s.castle ? 0 : villageSize(s.families), s.castle ? s.buildings.includes('WALLS') : [...s.buildings].sort(), colour.get(s.owner)]))
       + JSON.stringify(state.kingdoms.map((k) => k.overlord ?? ''));
     if (tk !== this.townKey) {
       this.townKey = tk;
@@ -429,7 +429,7 @@ export class Map3D {
     for (const s of state.settlements) {
       const c = colour.get(s.owner) ?? '#ffffff';
       const walls = s.buildings.includes('WALLS');
-      const o = s.castle ? castle(c, walls) : village(c, s.families, walls, s.pos.x * 131 + s.pos.y * 17);
+      const o = s.castle ? castle(c, walls) : village(c, s.families, s.buildings, s.pos.x * 131 + s.pos.y * 17);
       o.position.set(s.pos.x + 0.5, heightAt(state.map, s.pos.x + 0.5, s.pos.y + 0.5), s.pos.y + 0.5);
       o.userData.pos = s.pos;
       const lord = s.castle ? state.kingdoms.find((k) => k.id === s.owner)?.overlord : undefined;

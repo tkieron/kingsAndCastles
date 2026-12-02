@@ -447,23 +447,131 @@ function stall(color: string): THREE.Group {
   return g;
 }
 
+/** A windmill: the sign of a Farm. The sails stand still (they are part of the baked model). */
+function windmill(color: string): THREE.Group {
+  const k = K(), g = new THREE.Group();
+  const body = cyl(0.045, 0.07, 0.24, k.stone, 10);
+  body.position.y = 0.12;
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.08, 10), k.roof(color));
+  cap.position.y = 0.28;
+  const door = box(0.03, 0.05, 0.006, k.dark);
+  door.position.set(0, 0.03, 0.068);
+  const hub = box(0.016, 0.016, 0.03, k.dark);
+  hub.position.set(0, 0.24, 0.06);
+  g.add(body, cap, door, hub);
+  for (let i = 0; i < 4; i++) {
+    const arm = new THREE.Group();
+    const spar = box(0.008, 0.17, 0.006, k.wood);
+    spar.position.y = 0.085;
+    const sail = box(0.04, 0.12, 0.004, k.plain('#f3ead2'));
+    sail.position.set(0.022, 0.1, 0);
+    arm.add(spar, sail);
+    arm.position.set(0, 0.24, 0.075);
+    arm.rotation.z = Math.PI / 4 + (i * Math.PI) / 2;
+    g.add(arm);
+  }
+  return g;
+}
+
+/** A small chapel with a bell tower: a village that has grown into a little town. */
+function chapel(color: string): THREE.Group {
+  const k = K(), g = new THREE.Group();
+  const nave = box(0.1, 0.1, 0.16, k.stone);
+  nave.position.set(0, 0.05, 0.02);
+  const roof = prism(0.13, 0.07, 0.17, k.roof(color));
+  roof.position.set(0, 0.1, 0.02);
+  const tower = box(0.08, 0.3, 0.08, k.stone);
+  tower.position.set(0, 0.15, -0.09);
+  const bell = box(0.05, 0.04, 0.084, k.dark);
+  bell.position.set(0, 0.25, -0.09);
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.16, 4), k.roof(color));
+  spire.rotation.y = Math.PI / 4;
+  spire.position.set(0, 0.38, -0.09);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), k.gold);
+  ball.position.set(0, 0.47, -0.09);
+  const door = box(0.03, 0.055, 0.006, k.dark);
+  door.position.set(0, 0.03, 0.102);
+  g.add(nave, roof, tower, bell, spire, ball, door);
+  return g;
+}
+
+/** The Inn: a taller house with a second floor, a hanging sign and benches in front. */
+function inn(color: string): THREE.Group {
+  const k = K(), g = house(color, 0.24, 0.18, 0.21, 2);
+  const beam = box(0.242, 0.014, 0.182, k.wood);
+  beam.position.y = 0.125;
+  const arm = box(0.006, 0.006, 0.07, k.dark);
+  arm.position.set(0.09, 0.17, 0.125);
+  const sign = box(0.05, 0.04, 0.006, k.plain('#e8b030'));
+  sign.position.set(0.09, 0.145, 0.155);
+  const mug = box(0.02, 0.02, 0.008, k.plain('#7a4a22'));
+  mug.position.set(0.09, 0.145, 0.156);
+  const bench = box(0.09, 0.012, 0.02, k.wood);
+  bench.position.set(-0.07, 0.03, 0.12);
+  const barrel = cyl(0.018, 0.018, 0.04, k.trunk, 8);
+  barrel.position.set(0.11, 0.02, 0.11);
+  g.add(beam, arm, sign, mug, bench, barrel);
+  return g;
+}
+
+/** The Barracks: a striped tent, a banner, a rack of spears and an archery target. */
+function barracks(color: string): THREE.Group {
+  const k = K(), g = new THREE.Group();
+  const tent = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.14, 6), k.plain('#efe3c4', { flatShading: true }));
+  tent.position.y = 0.07;
+  const top = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.065, 6), k.plain(color, { flatShading: true }));
+  top.position.y = 0.125;
+  const flap = box(0.04, 0.07, 0.006, k.dark);
+  flap.position.set(0, 0.035, 0.085);
+  const pole = cyl(0.005, 0.005, 0.26, k.dark, 5);
+  pole.position.set(0.12, 0.13, -0.04);
+  const banner = box(0.06, 0.045, 0.004, k.plain(color));
+  banner.position.set(0.152, 0.235, -0.04);
+  g.add(tent, top, flap, pole, banner);
+  for (let i = 0; i < 3; i++) {
+    const spear = cyl(0.003, 0.003, 0.13, k.wood, 4);
+    spear.position.set(-0.13 + i * 0.012, 0.065, 0.06);
+    spear.rotation.z = -0.15 + i * 0.15;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.018, 4), k.metal);
+    tip.position.set(-0.13 + i * 0.012 + (-0.15 + i * 0.15) * -0.065, 0.136, 0.06);
+    g.add(spear, tip);
+  }
+  const stand = box(0.008, 0.07, 0.008, k.wood);
+  stand.position.set(0.02, 0.035, 0.16);
+  g.add(stand);
+  ['#f4f0e6', '#d04a3a', '#f4f0e6', '#d04a3a'].forEach((c, i) => {
+    const ring = cyl(0.04 - i * 0.01, 0.04 - i * 0.01, 0.006 + i * 0.002, k.plain(c), 12);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(0.02, 0.07, 0.165);
+    g.add(ring);
+  });
+  return g;
+}
+
+/** How big a village looks: a hamlet (up to 3 families), a village (4 to 6) or a small town (7 and more). */
+export function villageSize(families: number): 1 | 2 | 3 {
+  return families >= 7 ? 3 : families >= 4 ? 2 : 1;
+}
+
 /**
- * A village that grows with its families: timber houses with roofs in the kingdom's colour around a trodden yard,
- * a well, fenced fields with a scarecrow and haystacks, sheep, a cart, and small villagers; a market stall
- * once it is big. `seed` makes every village a little different, always the same for the same place.
+ * A village that grows in clear steps. A hamlet has two timber houses, a well and a vegetable patch; a village has
+ * four houses, a wheat field and more people and sheep; a small town adds a chapel with a bell tower.
+ * What the child builds is there to see: a windmill for the Farm, a tall house with a sign for the Inn, stalls for
+ * the Market, a tent with a banner for the Barracks, and the Walls around it all.
+ * `seed` makes every village a little different, always the same for the same place.
  */
-export function village(color: string, families: number, walls: boolean, seed = 1): THREE.Group {
+export function village(color: string, families: number, buildings: readonly string[] = [], seed = 1): THREE.Group {
   const k = K(), g = new THREE.Group(), r = seeded(seed * 7919 + 13);
+  const size = villageSize(families), has = (b: string) => buildings.includes(b);
   const put = <T extends THREE.Object3D>(o: T, x: number, z: number, rot = 0, y = 0): T => {
     o.position.set(x, y, z);
     o.rotation.y = rot;
     g.add(o);
     return o;
   };
-  // the trodden yard
-  put(cyl(0.3, 0.33, 0.012, k.plain('#b59863', { roughness: 1 }), 14), -0.04, -0.03, 0, 0.006);
-  // a wheat field and a vegetable patch, fenced on the outer sides
-  put(box(0.34, 0.03, 0.26, k.field), 0.25, 0.27, 0.06, 0.015);
+  // the trodden yard grows with the village
+  put(cyl(0.2 + size * 0.05, 0.23 + size * 0.05, 0.012, k.plain('#b59863', { roughness: 1 }), 14), -0.04, -0.03, 0, 0.006);
+  // a vegetable patch from the start
   put(box(0.24, 0.016, 0.2, k.plain('#6f5433', { roughness: 1 })), -0.3, 0.3, -0.05, 0.008);
   for (let i = 0; i < 4; i++) {
     for (let j = 0; j < 4; j++) {
@@ -471,33 +579,45 @@ export function village(color: string, families: number, walls: boolean, seed = 
       put(leaf, -0.39 + i * 0.058, 0.225 + j * 0.05, r() * 3, 0.022);
     }
   }
-  put(fence(0.9), 0, 0.445);
-  put(fence(0.26), 0.445, 0.3, Math.PI / 2);
   put(fence(0.26), -0.445, 0.3, Math.PI / 2);
-  put(scarecrow(), 0.3, 0.3, 0.4 + r(), 0.02);
-  // houses: more of them as more families live here
-  const spots: [number, number, number, number][] = [[-0.25, -0.2, 0.25, 1], [0.07, -0.31, -0.25, 0.92], [0.35, -0.12, 1.25, 0.8], [-0.37, 0.05, 1.7, 0.7], [0.36, -0.38, 0.1, 0.66]];
-  const n = Math.max(2, Math.min(spots.length, Math.ceil(families / 2) + 1));
-  spots.slice(0, n).forEach(([x, z, rot, s], i) => {
-    put(house(color, 0.2 * s + 0.04, 0.16 * s + 0.03, 0.14 * s + 0.03, i === 0 ? 2 : i === 1 ? 1 : 0), x, z, rot + (r() - 0.5) * 0.3);
+  // a wheat field with a scarecrow: for a village, or as soon as there is a Farm
+  if (size > 1 || has('FARM')) {
+    put(box(0.34, 0.03, 0.26, k.field), 0.25, 0.27, 0.06, 0.015);
+    put(fence(0.9), 0, 0.445);
+    put(fence(0.26), 0.445, 0.3, Math.PI / 2);
+    put(scarecrow(), 0.3, 0.3, 0.4 + r(), 0.02);
+    for (const [x, z, s] of [[0.1, 0.2, 1], [0.16, 0.36, 0.75]]) {
+      const hay = put(cyl(0.012, 0.045, 0.07, k.plain('#d8b850', { flatShading: true }), 8), x, z, 0, 0.03 + 0.035 * s);
+      hay.scale.setScalar(s);
+    }
+  } else put(fence(0.3), -0.3, 0.445);
+  if (has('FARM')) put(windmill(color), -0.38, -0.4, 0.5);
+  // houses: two in a hamlet, four in a village and a town; the Inn and the Barracks take a house's place
+  const spots: [number, number, number, number][] = [[-0.25, -0.2, 0.25, 1], [0.07, -0.31, -0.25, 0.92], [0.35, -0.12, 1.25, 0.8], [-0.37, 0.05, 1.7, 0.7]];
+  spots.slice(0, size === 1 ? 2 : 4).forEach(([x, z, rot, s], i) => {
+    const turn = rot + (r() - 0.5) * 0.3;
+    if (i === 1 && has('INN')) put(inn(color), x, z, turn);
+    else if (i === 3 && has('BARRACKS')) return;
+    else put(house(color, 0.2 * s + 0.04, 0.16 * s + 0.03, 0.14 * s + 0.03, i === 0 ? 2 : i === 1 ? 1 : 0), x, z, turn);
   });
+  if (has('BARRACKS')) put(barracks(color), -0.36, 0.03, 0.6);
+  if (size === 3) put(chapel(color), 0.36, -0.38, -0.5);
   put(well(), 0.08, -0.02);
-  for (const [x, z, s] of [[-0.42, -0.4, 1], [-0.34, -0.43, 0.75]]) {
-    const hay = put(cyl(0.012, 0.045, 0.07, k.plain('#d8b850', { flatShading: true }), 8), x, z, 0, 0.035 * s);
-    hay.scale.setScalar(s);
-  }
   put(cart(), -0.16, 0.14, 0.5 + r());
-  for (let i = 0; i < 2 + (families > 4 ? 1 : 0); i++) put(sheep(), 0.12 + r() * 0.25, 0.08 + i * 0.045 - r() * 0.02, r() * 6);
-  if (families >= 6) put(stall(color), -0.1, -0.02, 0.5);
-  // villagers in the yard and in the fields
-  const people = Math.max(2, Math.min(5, Math.ceil(families / 2)));
-  const stand: [number, number][] = [[-0.03, -0.14], [0.16, 0.24], [-0.28, 0.24], [0.2, -0.04], [-0.2, 0.0]];
+  for (let i = 0; i < size; i++) put(sheep(), 0.14 + r() * 0.22, 0.07 + i * 0.03 - r() * 0.02, r() * 6);
+  if (has('MARKET')) {
+    put(stall(color), -0.1, -0.02, 0.5);
+    put(stall(color), 0.21, -0.02, -0.6);
+  }
+  // villagers in the yard and in the fields: two, three or five
+  const people = size === 1 ? 2 : size === 2 ? 3 : 5;
+  const stand: [number, number][] = [[-0.03, -0.14], [-0.28, 0.24], [0.16, 0.26], [0.2, -0.1], [-0.2, 0.0]];
   for (let i = 0; i < people; i++) put(villager(r), stand[i][0] + (r() - 0.5) * 0.04, stand[i][1] + (r() - 0.5) * 0.04, r() * 6, i === 1 || i === 2 ? 0.02 : 0.01);
   for (let i = 0; i < 4; i++) {
     const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.03 + r() * 0.015, 0), k.plain(i % 2 ? '#4f8f3a' : '#6fa544', { flatShading: true }));
     put(bush, 0.4 + r() * 0.05, 0.02 + i * 0.03 - (i > 1 ? 0.5 : 0) + r() * 0.03, r() * 3, 0.02);
   }
-  if (walls) g.add(outerWalls(k.roof(color)));
+  if (has('WALLS')) g.add(outerWalls(k.roof(color)));
   return bake(shadows(g));
 }
 

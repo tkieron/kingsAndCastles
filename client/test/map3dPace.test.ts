@@ -12,3 +12,10 @@ describe('tooSlow', () => {
     expect(tooSlow(0, 0)).toBe(false);
   });
 });
+
+describe('villageSize', () => {
+  it('grows in three clear steps', async () => {
+    const { villageSize } = await import('../src/game/map3d/models');
+    expect([1, 3, 4, 6, 7, 10].map(villageSize)).toEqual([1, 1, 2, 2, 3, 3]);
+  });
+});
