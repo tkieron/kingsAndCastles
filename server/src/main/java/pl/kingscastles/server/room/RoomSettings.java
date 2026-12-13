@@ -71,6 +71,18 @@ public record RoomSettings(int turnSeconds, int maxTurns, List<Controller> seats
     }
 
     /**
+     * After a turn the children read its summary, and the next turn's clock waits for them. It starts for everyone
+     * once most of the children who play have closed the summary: more than half of them (1 of 1, 2 of 2, 2 of 3,
+     * 3 of 4). Nobody counted (only computer kings, or children the computer took over) starts it at once.
+     */
+    public static boolean summaryRead(int read, int players) {
+        return players <= 0 || read * 2 > players;
+    }
+
+    /** The clock starts anyway this long after the turn ended, so a child who walked away never holds up the game. */
+    public static final int SUMMARY_WAIT_SECONDS = 30;
+
+    /**
      * How long the given turn may last, in seconds; 0 when the game has no turn clock.
      * Turns 1 to {@link #WARMUP_TURNS} get 50% more (30 s becomes 45 s), later turns the chosen length.
      */

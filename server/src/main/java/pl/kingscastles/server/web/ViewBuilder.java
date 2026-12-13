@@ -88,7 +88,8 @@ public final class ViewBuilder {
                 room.lastReport().map(r -> report(r, me)).orElse(null),
                 room.record.paused, room.record.paused ? room.record.pausedBy : null,
                 room.record.settings.endWhenMostDone(), room.shortened(), s.balance.surrender,
-                s.balance.movePercent, s.balance.castleProtectedUntilTurn);
+                s.balance.movePercent, s.balance.castleProtectedUntilTurn,
+                room.waitingForSummary(), room.summaryRead());
     }
 
     static Views.MapView map(GameState s) {

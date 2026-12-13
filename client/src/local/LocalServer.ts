@@ -1,6 +1,6 @@
 import * as engine from 'kc-engine';
 import type { ServerMessage } from '../api';
-import { early, secondsForTurn, shortenedEnd, TURN_LENGTHS } from '../game/turnClock';
+import { early, secondsForTurn, shortenedEnd, SUMMARY_WAIT_SECONDS, summaryRead, TURN_LENGTHS } from '../game/turnClock';
 import type { Controller, GameState, Lobby, Order, Problem, RoomSettings, Rules, Seat, Status } from '../types';
 
 /**
@@ -51,6 +51,9 @@ let turnEndsAt: number | undefined;
 let turnStartedAt = 0;
 let shortened = false;
 let timer: number | undefined;
+/** The turn's clock waits until most children have closed the turn summary, like the server. */
+let waitingForSummary = false;
+let readSummary = new Set<string>();
 let loaded = false;
 const listeners = new Set<Listener>();
 
@@ -155,6 +158,8 @@ function stateView(r: RoomRecord, me: string | null): GameState {
     paused: !!r.paused,
     endWhenMostDone: !!r.settings.endWhenMostDone,
     shortened,
+    waitingForSummary,
+    summaryRead: [...readSummary],
     ...(r.paused && r.pausedBy ? { pausedBy: r.pausedBy } : {}),
   };
 }
@@ -171,7 +176,8 @@ function fire(change: 'view' | 'ready'): void {
   // a moment later, like a message arriving over the network, so the screen never updates mid-click
   window.setTimeout(() => {
     for (const l of listeners) {
-      l.send(change === 'view' ? viewFor(l) : { type: 'ready', ready: [...ready], turnEndsAt, shortened });
+      l.send(change === 'view' ? viewFor(l)
+        : { type: 'ready', ready: [...ready], turnEndsAt, shortened, waitingForSummary, summaryRead: [...readSummary] });
     }
   }, 0);
 }
@@ -179,6 +185,8 @@ function fire(change: 'view' | 'ready'): void {
 function startClock(): void {
   window.clearTimeout(timer);
   shortened = false;
+  waitingForSummary = false;
+  readSummary = new Set();
   const seconds = secondsForTurn(room!.settings.turnSeconds, engine.turn());
   if (seconds <= 0) {
     turnEndsAt = undefined;
@@ -214,10 +222,38 @@ function endTurn(turn: number): void {
     r.status = 'FINISHED';
     turnEndsAt = undefined;
   } else {
-    startClock();
+    waitForSummary();
   }
   save();
   fire('view');
+}
+
+/** A new turn begins with its summary on the screens: the clock waits for most children, half a minute at most. */
+function waitForSummary(): void {
+  const players = (JSON.parse(engine.waitingFor()) as string[]).length;
+  if (secondsForTurn(room!.settings.turnSeconds, engine.turn()) <= 0 || players === 0) {
+    startClock();
+    return;
+  }
+  window.clearTimeout(timer);
+  waitingForSummary = true;
+  readSummary = new Set();
+  shortened = false;
+  turnEndsAt = undefined;
+  const turn = engine.turn();
+  timer = window.setTimeout(() => {
+    if (!waitingForSummary || room?.paused || room?.status !== 'PLAYING' || engine.turn() !== turn) return;
+    startClockAfterSummary();
+    fire('ready');
+  }, SUMMARY_WAIT_SECONDS * 1000);
+}
+
+/** The clock starts with the full turn; half of an even number of children already Ready cut it short at once. */
+function startClockAfterSummary(): void {
+  startClock();
+  const players = JSON.parse(engine.waitingFor()) as string[];
+  const done = players.filter((x) => ready.has(x)).length;
+  if (early(!!room!.settings.endWhenMostDone, room!.settings.turnSeconds, done, players.length) === 'shorten') shorten();
 }
 
 export function rules(): Rules {
@@ -240,6 +276,8 @@ export const localApi = {
     const emptySeatLevel: Controller = settings.emptySeatLevel === 'HUMAN' ? 'AI_BEGINNER' : settings.emptySeatLevel;
     window.clearTimeout(timer);
     turnEndsAt = undefined;
+    waitingForSummary = false;
+    readSummary = new Set();
     ready = new Set();
     room = {
       code: String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0'),
@@ -347,6 +385,22 @@ export class LocalConnection {
     });
   }
 
+  /** The child closed the turn summary, like RoomService.summaryRead on the server. */
+  summaryRead(): void {
+    this.guard((r) => {
+      if (r.status !== 'PLAYING') throw new LocalError('error.notPlaying');
+      const p = r.players.find((x) => x.token === this.listener.token);
+      if (!p) throw new LocalError('error.notInRoom');
+      const k = kingdomOfSeat(p.seat);
+      if (!waitingForSummary || r.paused || readSummary.has(k)) return;
+      readSummary.add(k);
+      engine.markPresent(k);
+      const players = JSON.parse(engine.waitingFor()) as string[];
+      if (summaryRead(players.filter((x) => readSummary.has(x)).length, players.length)) startClockAfterSummary();
+      fire('ready');
+    });
+  }
+
   endTurn(): void {
     this.guard((r) => {
       requireHost(r, this.listener.hostToken);
@@ -368,6 +422,8 @@ export class LocalConnection {
         window.clearTimeout(timer);
         turnEndsAt = undefined;
         shortened = false;
+        waitingForSummary = false;
+        readSummary = new Set();
         const orders = JSON.parse(engine.humanOrders()) as Record<string, Order[]>;
         r.paused = true;
         r.pausedBy = p ? kingdomOfSeat(p.seat) : 'host';

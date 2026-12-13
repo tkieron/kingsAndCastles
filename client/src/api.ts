@@ -133,7 +133,7 @@ export function saveSeat(seat: Seat | null): void {
 export type ServerMessage =
   | { type: 'lobby'; lobby: Lobby; host?: boolean }
   | { type: 'state'; state: GameState; host?: boolean }
-  | { type: 'ready'; ready: string[]; turnEndsAt?: number; shortened?: boolean }
+  | { type: 'ready'; ready: string[]; turnEndsAt?: number; shortened?: boolean; waitingForSummary?: boolean; summaryRead?: string[] }
   | { type: 'problems'; problems: Problem[] }
   | { type: 'ordersOk' }
   | { type: 'error'; error: string }
@@ -143,6 +143,8 @@ export type ServerMessage =
 export interface Link {
   orders(orders: Order[]): void;
   ready(ready: boolean): void;
+  /** The child closed the turn summary: most of them closing it starts the turn's clock. */
+  summaryRead(): void;
   endTurn(): void;
   /** Freezes the game (true) or carries on (false). */
   pause(paused: boolean): void;
@@ -164,6 +166,7 @@ export function connect(seat: Seat, onMessage: (m: ServerMessage) => void, onOnl
   return {
     orders: (o) => use((l) => l.orders(o)),
     ready: (r) => use((l) => l.ready(r)),
+    summaryRead: () => use((l) => l.summaryRead()),
     endTurn: () => use((l) => l.endTurn()),
     pause: (p) => use((l) => l.pause(p)),
     close: () => {
@@ -219,6 +222,10 @@ export class Connection implements Link {
 
   ready(ready: boolean): void {
     this.send({ type: 'ready', ready });
+  }
+
+  summaryRead(): void {
+    this.send({ type: 'summaryRead' });
   }
 
   endTurn(): void {

@@ -127,6 +127,17 @@ cuts a quarter off the turn's full length (90 s becomes 67.5 s from the start of
 5 seconds; this happens once per turn and a freeze gives the turn its full time again. Everyone ready ends the turn as
 before (`RoomSettings.early`, `client/src/game/turnClock.ts`).
 
+### The clock waits for the turn summary
+
+After a turn every child sees its summary ("End of turn 1!"), and the next turn's clock does not run while they read
+it. It starts for everyone at the same moment once most children who play have closed the summary: more than half of
+them (1 of 1, 2 of 2, 2 of 3, 3 of 4; computer kings and children the computer took over do not count), also for those
+still reading. A child who walked away never holds up the game: the clock starts anyway
+`RoomSettings.SUMMARY_WAIT_SECONDS` (30 s) after the turn ended. Meanwhile the top bar shows how many have read it, and
+children who closed it may already give orders and press Ready (half of an even number of them Ready cut the turn
+short the moment the clock starts). A game without a turn clock, a freeze, or a server restart never waits
+(`RoomService.summaryRead`, WebSocket `{"type":"summaryRead"}`; the offline version does the same).
+
 ### Freezing a game
 
 Any child in the room or the host can freeze a running game (❄ in the top bar). The turn clock stops, the
