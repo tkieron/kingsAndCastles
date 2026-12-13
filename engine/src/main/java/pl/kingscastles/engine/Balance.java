@@ -1,6 +1,7 @@
 package pl.kingscastles.engine;
 
 import pl.kingscastles.engine.model.Enums.TaxRate;
+import pl.kingscastles.engine.model.UnitType;
 
 /**
  * Every economic number in one place, so balancing after test games means editing one file.
@@ -12,7 +13,7 @@ public class Balance {
      * The rules a new game is played by. A game saved earlier is replayed from its orders, so it keeps the
      * rules it started with ({@link #forVersion}); change this number whenever a change here alters replays.
      */
-    public static final int VERSION = 10;
+    public static final int VERSION = 11;
 
     /**
      * The numbers a game of this rules version was played with. 0 = before longer games (November 2026),
@@ -23,10 +24,16 @@ public class Balance {
      * 6 = before the Great King's final (no palace win, palace and conquests count at the end) (December 2026),
      * 7 = before the stronger vassal (loot from the treasury, peace between overlord and vassal) (December 2026),
      * 8 = before surrender (an army on an enemy's land may ask it to give up and become a vassal) (December 2026),
-     * 9 = before the empire (a big land makes people happy and adds prestige) (December 2026).
+     * 9 = before the empire (a big land makes people happy and adds prestige) (December 2026),
+     * 10 = before faster armies (twice the movement, castles protected until turn 15, bolder computer kings) (December 2026).
      */
     public static Balance forVersion(int version) {
         Balance b = new Balance();
+        if (version < 11) {
+            b.movePercent = 100;
+            b.castleProtectedUntilTurn = 9;
+            b.boldKings = false;
+        }
         if (version < 10) {
             b.bigKingdomFields = 0;
             b.empireFields = 0;
@@ -163,7 +170,11 @@ public class Balance {
 
     // war and peace
     public int peaceTurns = 5;
-    public int castleProtectedUntilTurn = 9;
+    /**
+     * Castles cannot be taken until the end of this turn (a guard in one can still be beaten). Longer since armies walk
+     * twice as far (rules version 11), so nobody is knocked out before the game gets going.
+     */
+    public int castleProtectedUntilTurn = 15;
     public int villageLoot = 20;
     public int vassalTribute = 10;
     /** Taking a castle takes this share of the new vassal's treasury at once. */
@@ -194,6 +205,22 @@ public class Balance {
     public int favouriteTerrainBonus = 1;
     /** A Knight attacking a field of forest or hills loses this much: horses get stuck. */
     public int knightRoughTerrainPenalty = 1;
+
+    /**
+     * Movement of every unit in percent of its own {@link UnitType#move}: 100 = as designed, 200 = twice as far
+     * (rules version 11: a march to a neighbour took so many turns that a game saw one or two conquests at most).
+     */
+    public int movePercent = 200;
+    /**
+     * Computer kings look for prey farther away (as far as their armies now walk), march every turn they have prey and
+     * dare to attack with a smaller advantage. false = the older, more careful kings (games before rules version 11).
+     */
+    public boolean boldKings = true;
+
+    /** Movement points of this unit type under {@link #movePercent} (rounded down, at least 1). */
+    public int move(UnitType t) {
+        return Math.max(1, t.move * movePercent / 100);
+    }
 
     // settlements
     public int territoryRadius = 2;

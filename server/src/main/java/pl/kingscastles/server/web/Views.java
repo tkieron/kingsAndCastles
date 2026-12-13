@@ -69,7 +69,11 @@ public final class Views {
                         boolean endWhenMostDone, // the turn ends when most children are done (RoomSettings.early)
                         boolean shortened,       // ... and half of them already cut this turn short
                         // this game's rules allow demanding surrender (rules version 9 and later)
-                        boolean surrender) {
+                        boolean surrender,
+                        // this game's movement in percent of every unit's own move (200 from rules version 11)
+                        int movePercent,
+                        // castles cannot be taken until the end of this turn (15 from rules version 11, 9 before)
+                        int castleProtectedUntilTurn) {
     }
 
     /**

@@ -5,7 +5,7 @@ import { MapCanvas, type Overlay } from '../game/MapCanvas';
 import type { Map3D } from '../game/map3d/Map3D';
 import {
   attackBlock, attackSupport, attackTerrain, castleStillProtected, buildOptions, buildingCost, distance, goldCost, improvementAt, key, nearestVillageSpot, neighbours, payback, reachable, samePos,
-  ordersAllowed, terrainAt, territory, unitRule, villageSpot,
+  ordersAllowed, terrainAt, territory, unitRule, unitMove, castlesProtectedUntil, castlesProtectedNow, villageSpot,
   surrenderAsk,
 } from '../game/rules';
 import { addToMove, advise, countedOrders, kindOf, KINDS, moveOf, saving, type Kind, type Step } from '../game/advisor';
@@ -588,7 +588,7 @@ export class GameScreen {
     const u = s.units.find((x) => x.id === sel.id);
     if (!u) return [at];
     const out: Pos[] = [at];
-    for (const p of reachable(s, u, unitRule(this.rules, u.type).move).values()) if (p.length) out.push(p[p.length - 1]);
+    for (const p of reachable(s, u, unitMove(this.rules, s, u.type)).values()) if (p.length) out.push(p[p.length - 1]);
     for (const k of this.attackTargets(u)) {
       const [x, y] = k.split(',').map(Number);
       out.push({ x, y });
@@ -713,7 +713,7 @@ export class GameScreen {
     if (block && block.key !== 'why.vassal') return h('p', { class: 'small why-no-attack' }, t('sel.noAttackNow', { why: t(block.key, niceParams(block.params)) }));
     const place = this.settlementAt(p);
     if (!block && place && castleStillProtected(this.rules, this.state!, p)) {
-      return h('p', { class: 'small why-no-attack' }, t('sel.guardOnly', { what: placeName(place.name), lastTurn: this.rules.balance.castleProtectedUntilTurn }));
+      return h('p', { class: 'small why-no-attack' }, t('sel.guardOnly', { what: placeName(place.name), lastTurn: castlesProtectedUntil(this.rules, this.state!) }));
     }
     return null;
   }
@@ -755,7 +755,7 @@ export class GameScreen {
       if (block) {
         lines.push(h('li', {}, t('sel.cannotAttack', { what, why: t(block.key, niceParams(block.params)) })));
       } else if (place && castleStillProtected(this.rules, s, p)) {
-        lines.push(h('li', {}, t('sel.guardOnly', { what, lastTurn: this.rules.balance.castleProtectedUntilTurn })));
+        lines.push(h('li', {}, t('sel.guardOnly', { what, lastTurn: castlesProtectedUntil(this.rules, this.state!) })));
       }
     }
     return lines.length ? h('ul', { class: 'small attack-notes' }, ...lines) : null;
@@ -770,8 +770,7 @@ export class GameScreen {
     if (sel?.kind === 'unit' && !this.amReady() && this.kind === 'ARMY') {
       const u = s.units.find((x) => x.id === sel.id);
       if (u && u.owner === s.me) {
-        const rule = unitRule(this.rules, u.type);
-        const paths = reachable(s, u, rule.move);
+        const paths = reachable(s, u, unitMove(this.rules, s, u.type));
         if (this.attackTargets(u).has(key(p))) {
           this.setOrder((o) => o.order === 'attack' && o.unitId === u.id, { order: 'attack', unitId: u.id, target: p });
           return;
@@ -867,6 +866,7 @@ export class GameScreen {
         h('div', { class: 'logo' }, castleIcon()),
         h('span', { class: 'mini', title: t('game.turnOf', { season: season(s.turn), turn: s.turn, max: s.maxTurns }) },
           icon('calendar', 20), h('span', { class: 'season-text' }, `${season(s.turn)} `), h('b', {}, `${s.turn}/${s.maxTurns}`)),
+        ...this.castleNotice(),
         // without a turn clock there is nothing to count down: no need to say so in the folded bar
         ...(s.turnEndsAt || s.paused ? [h('span', { class: 'mini', title: t('w.time') }, s.paused ? '' : '⏳ ', this.timeEl)] : []),
         ...(me ? [
@@ -888,6 +888,7 @@ export class GameScreen {
       logo,
       h('div', { class: 'stat' }, h('span', { class: 'label' }, word('w.turn')),
         h('span', { class: 'big-num' }, t('game.turnOf', { season: season(s.turn), turn: s.turn, max: s.maxTurns }))),
+      ...this.castleNotice(),
       h('div', { class: 'stat time' },
         h('div', { class: 'row' }, h('span', { class: 'label' }, word('w.time')), this.timeEl),
         s.turnEndsAt ? h('div', { class: 'bar' }, this.barEl) : null),
@@ -935,7 +936,7 @@ export class GameScreen {
       if (u) {
         overlay.selected = u.pos;
         if (u.owner === s.me && !this.amReady() && this.kind === 'ARMY') {
-          const paths = reachable(s, u, unitRule(this.rules, u.type).move);
+          const paths = reachable(s, u, unitMove(this.rules, s, u.type));
           overlay.reach = new Set([...paths.keys()].filter((k) => {
             const [x, y] = k.split(',').map(Number);
             return this.mayWalkTo({ x, y });
@@ -1228,7 +1229,7 @@ export class GameScreen {
     const rule = unitRule(this.rules, u.type);
     const box = h('div', { class: 'parchment' },
       h('div', { class: 'row spread' }, h('span', { class: 'title' }, word(`u.${u.type}`)), h('span', { class: 'small' }, kingdomName(u.owner))),
-      h('div', { class: 'small' }, t('sel.unitStats', { a: rule.attack, d: rule.defense, m: rule.move })),
+      h('div', { class: 'small' }, t('sel.unitStats', { a: rule.attack, d: rule.defense, m: unitMove(this.rules, s, u.type) })),
       h('div', { class: 'small' }, t(`ud.${u.type}`)));
     if ((this.rules.balance.favouriteTerrainBonus ?? 0) > 0 && hasKey(`ut.${u.type}`)) {
       box.append(h('div', { class: 'small' }, t(`ut.${u.type}` as Key)));
@@ -1577,6 +1578,24 @@ export class GameScreen {
     append(this.quest, face, body, go);
   }
 
+  /**
+   * In the top bar while castles cannot be taken yet: a shield and until when (children wondered why a castle would not
+   * fall), and for one turn after it ends: castles can be taken now.
+   */
+  private castleNotice(): HTMLElement[] {
+    const s = this.state;
+    const until = s ? castlesProtectedUntil(this.rules, s) : 0;
+    if (!s || until <= 0 || s.finished) return [];
+    if (castlesProtectedNow(this.rules, s)) {
+      return [h('span', { class: 'mini castles-note', role: 'note', title: t('castles.protectedWhy', { lastTurn: until }) },
+        '🛡️', h('b', {}, t('castles.protected', { lastTurn: until })))];
+    }
+    if (s.turn === until + 1) {
+      return [h('span', { class: 'mini castles-note open', role: 'note', title: t('castles.openWhy') }, '⚔️', h('b', {}, t('castles.open')))];
+    }
+    return [];
+  }
+
   /** Clicking Grosik: he pipes up with a piece of advice in a speech bubble, like an old desktop helper. */
   private grosikTip(face: HTMLElement): void {
     const s = this.state;
@@ -1588,6 +1607,7 @@ export class GameScreen {
       .reduce((sum, u) => sum + (this.rules.units.find((x) => x.type === u.type)?.upkeep ?? 0), 0);
     const tips: string[] = [];
     if (s.turn <= (b.peaceTurns ?? 5)) tips.push(t('tip.peace', { n: (b.peaceTurns ?? 5) + 1 }));
+    else if (castlesProtectedNow(this.rules, s)) tips.push(t('tip.castles', { n: castlesProtectedUntil(this.rules, s) }));
     if ((me.food ?? 0) < 20) tips.push(t('tip.hungry'));
     if (me.mood === 'SAD') tips.push(t('tip.sad'));
     if ((me.happinessLines ?? []).some((l) => l.key === 'happy.army' && l.points < 0)) tips.push(t('tip.army'));

@@ -260,7 +260,7 @@ public final class OrderValidator {
             return "error.emptyPath";
         }
         Pos at = u.pos;
-        int points = u.type.move;
+        int points = s.balance.move(u.type);
         for (int i = 0; i < path.size(); i++) {
             Pos next = path.get(i);
             if (!at.isNeighbour(next)) {

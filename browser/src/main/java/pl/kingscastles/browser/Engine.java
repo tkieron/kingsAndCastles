@@ -116,6 +116,8 @@ public final class Engine {
                 "vassalLootPercent", b.vassalLootPercent,
                 "vassalPeace", b.vassalPeace,
                 "surrender", b.surrender,
+                "movePercent", b.movePercent,
+                "boldKings", b.boldKings,
                 "pactTurns", b.pactTurns,
                 "breakDelayTurns", b.breakDelayTurns,
                 "brokenPromiseMarkTurns", b.brokenPromiseMarkTurns,
@@ -296,6 +298,8 @@ public final class Engine {
                 "myOrders", me == null ? List.of() : orders(game.ordersOf(me)),
                 "finished", s.finished, "winners", new ArrayList<>(s.winners), "winReason", s.winReason,
                 "surrender", s.balance.surrender,
+                "movePercent", s.balance.movePercent,
+                "castleProtectedUntilTurn", s.balance.castleProtectedUntilTurn,
                 "report", lastReport == null ? null : report(lastReport, me)));
     }
 

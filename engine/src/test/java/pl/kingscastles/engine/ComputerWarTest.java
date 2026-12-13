@@ -15,12 +15,23 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static pl.kingscastles.engine.TestWorld.p;
 
-/** How computer kings go to war: a guard at home, defence first, attacks only on weaker neighbours. */
+/**
+ * How computer kings go to war: a guard at home, defence first, attacks only on weaker neighbours. These are the careful
+ * kings and slower armies of games before rules version 11 (they must still replay the same); the bold kings of
+ * version 11 are in {@link BoldKingsTest}.
+ */
 class ComputerWarTest {
+
+    /** The movement and kings of rules version 10. */
+    static TestWorld careful(TestWorld w) {
+        w.s.balance.movePercent = 100;
+        w.s.balance.boldKings = false;
+        return w;
+    }
 
     /** Fox (castle 2,5) with a guard and three soldiers; owl (castle 13,5, village 9,8) with one guard. */
     private static TestWorld world(int foxSoldiers, int owlSoldiers) {
-        TestWorld w = TestWorld.meadow().war();
+        TestWorld w = careful(TestWorld.meadow().war());
         w.s.turn = 12;
         w.kingdom("fox", 0);
         w.kingdom("owl", 0);
@@ -136,7 +147,7 @@ class ComputerWarTest {
     @Test
     void aCastleIsStormedOnlyWithTwiceTheSoldiers() {
         // the owl has only a castle, guarded by one soldier
-        TestWorld w = TestWorld.meadow().war();
+        TestWorld w = careful(TestWorld.meadow().war());
         w.s.turn = 12;
         w.kingdom("fox", 0);
         w.kingdom("owl", 0);

@@ -5,13 +5,18 @@ import * as THREE from 'three';
 import type { GameState, Pos } from '../../types';
 import { samePos, territory } from '../rules';
 import type { Overlay } from '../MapCanvas';
-import { army, bridge, castle, flags, grain, mine, rocks, ruins, trees, vassalCrown, village, villageSize, waterNormals } from './models';
+import { army, bridge, castle, castleShield, flags, grain, mine, rocks, ruins, trees, vassalCrown, village, villageSize, waterNormals } from './models';
 import { borderSides, codeAt, fbm, fieldAt, heightAt, inMap, isWater, MARGIN, seeded, WATER_Y } from './terrain';
 
 /** The camera looks down at this angle (radians above the ground). */
 const TILT = 0.62;
 /** Pixels across one field when the map opens (a field is about this wide on screen, times √2). */
 const START_PX = 56;
+
+/** Castles cannot be taken yet this turn (the first turns of a game). */
+function protectedNow(state: GameState): boolean {
+  return state.turn <= (state.castleProtectedUntilTurn ?? 0);
+}
 
 export class Map3D {
   readonly el = document.createElement('div');
@@ -116,7 +121,7 @@ export class Map3D {
     }
     const colour = new Map(state.kingdoms.map((k) => [k.id, k.color]));
     const tk = JSON.stringify(state.settlements.map((s) => [s.pos, s.owner, s.castle, s.castle ? 0 : villageSize(s.families), s.castle ? s.buildings.includes('WALLS') : [...s.buildings].sort(), colour.get(s.owner)]))
-      + JSON.stringify(state.kingdoms.map((k) => k.overlord ?? ''));
+      + JSON.stringify(state.kingdoms.map((k) => k.overlord ?? '')) + (protectedNow(state) ? 'shield' : '');
     if (tk !== this.townKey) {
       this.townKey = tk;
       this.buildTowns(state, colour);
@@ -437,6 +442,11 @@ export class Map3D {
         const crown = vassalCrown(colour.get(lord) ?? '#ffffff');
         crown.position.set(-0.3, 1.05, -0.3);
         o.add(crown);
+      }
+      if (s.castle && protectedNow(state)) {
+        const shield = castleShield();
+        shield.position.set(0.3, 1.05, -0.3);
+        o.add(shield);
       }
       this.towns.add(o);
     }

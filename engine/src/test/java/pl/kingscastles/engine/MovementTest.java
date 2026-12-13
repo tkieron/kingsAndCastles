@@ -25,8 +25,34 @@ class MovementTest {
     }
 
     @Test
-    void pathRules() {
+    void armiesWalkTwiceAsFarSinceRulesVersion11() {
+        assertEquals(4, Balance.forVersion(11).move(UnitType.SPEARMAN));
+        assertEquals(6, Balance.forVersion(11).move(UnitType.KNIGHT));
+        assertEquals(2, Balance.forVersion(10).move(UnitType.SPEARMAN), "older games keep their own movement");
+        assertEquals(3, Balance.forVersion(10).move(UnitType.KNIGHT));
+        assertEquals(15, Balance.forVersion(11).castleProtectedUntilTurn);
+        assertEquals(9, Balance.forVersion(10).castleProtectedUntilTurn);
+
         TestWorld w = TestWorld.meadow();
+        w.kingdom("fox", 100);
+        Unit spear = w.unit("fox", UnitType.SPEARMAN, 2, 2);
+        Unit knight = w.unit("fox", UnitType.KNIGHT, 2, 6);
+        w.terrain(4, 6, Terrain.FOREST);
+        assertNull(key(w, new Order.Move(spear.id, List.of(p(3, 2), p(4, 2), p(5, 2), p(6, 2)))), "4 meadows");
+        assertEquals("error.tooFar", key(w, new Order.Move(spear.id, List.of(p(3, 2), p(4, 2), p(5, 2), p(6, 2), p(7, 2)))));
+        // 1 + 2 (forest) + 1 + 1 + 1 = 6
+        List<pl.kingscastles.engine.model.Pos> ride = List.of(p(3, 6), p(4, 6), p(5, 6), p(6, 6), p(7, 6));
+        assertNull(key(w, new Order.Move(knight.id, ride)));
+        assertEquals("error.tooFar", key(w, new Order.Move(knight.id,
+                List.of(p(3, 6), p(4, 6), p(5, 6), p(6, 6), p(7, 6), p(8, 6)))));
+        w.order("fox", new Order.Move(knight.id, ride));
+        w.endTurn();
+        assertEquals(p(7, 6), knight.pos, "the turn carries the whole ride out, not just the first three steps");
+    }
+
+    @Test
+    void pathRules() {
+        TestWorld w = ComputerWarTest.careful(TestWorld.meadow());
         w.kingdom("fox", 100);
         Unit spear = w.unit("fox", UnitType.SPEARMAN, 2, 2);
         Unit knight = w.unit("fox", UnitType.KNIGHT, 2, 6);
