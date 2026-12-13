@@ -66,7 +66,8 @@ public final class OrderValidator {
             food += o.foodCost();
         }
         // one move per turn: answers to offers are free, everything else is of one kind
-        List<Order> actions = orders.stream().filter(o -> o.category() != Order.Category.ANSWER).toList();
+        List<Order> actions = orders.stream().filter(o -> o.category() != Order.Category.ANSWER)
+                .filter(o -> !(s.balance.freeMarch && o instanceof Move)).toList();
         if (actions.stream().map(Order::category).distinct().count() > 1) {
             out.add(new Problem(-1, "error.oneKindPerTurn"));
         }
@@ -260,7 +261,7 @@ public final class OrderValidator {
             return "error.emptyPath";
         }
         Pos at = u.pos;
-        int points = u.type.move;
+        int points = s.balance.move(u.type);
         for (int i = 0; i < path.size(); i++) {
             Pos next = path.get(i);
             if (!at.isNeighbour(next)) {

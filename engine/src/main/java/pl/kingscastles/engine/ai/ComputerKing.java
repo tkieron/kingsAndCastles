@@ -66,6 +66,10 @@ public final class ComputerKing {
                     .limit(OrderValidator.ordersAllowed(s, kingdomId, kind)).forEach(out::add);
             // an Army move takes every army along
             moves.stream().filter(o -> o.category() == kind && o.armyStep()).forEach(out::add);
+            if (s.balance.freeMarch && kind != Order.Category.ARMY) {
+                // walking is free: the armies walk in any move, only attacks wait for an Army move
+                moves.stream().filter(o -> o instanceof Order.Move).forEach(out::add);
+            }
         }
         return out;
     }
@@ -345,7 +349,7 @@ public final class ComputerKing {
                 .filter(o -> !o.id.equals(kingdomId) && s.hostile(kingdomId, o.id))
                 // nobody kicks a king who is down: someone else's vassal is left alone
                 .filter(o -> o.overlord == null)
-                .filter(o -> s.settlementsOf(o.id).stream().anyMatch(st -> st.pos.distance(home.get()) <= PREY_DISTANCE))
+                .filter(o -> s.settlementsOf(o.id).stream().anyMatch(st -> st.pos.distance(home.get()) <= preyDistance(s)))
                 .toList();
         if (level == Controller.AI_ADVANCED) {
             Set<String> out = new HashSet<>();
@@ -376,6 +380,13 @@ public final class ComputerKing {
 
     /** How far from our castle a neighbour's settlement may be for us to march on it. */
     static final int PREY_DISTANCE = 10;
+    /** Only for simulations (sim/MovementSim): 0 = PREY_DISTANCE grows with Balance.movePercent, more = this distance. */
+    public static int preyDistanceForSim = 0;
+
+    /** How far a king looks for prey: farther when armies walk farther (Balance.movePercent). */
+    static int preyDistance(GameState s) {
+        return preyDistanceForSim > 0 ? preyDistanceForSim : PREY_DISTANCE * s.balance.movePercent / 100;
+    }
     /** Soldiers an advanced king wants beside the castle guard before it attacks. */
     static final int ADVANCED_ATTACKERS = 2;
     /** Soldiers a pro king gathers beside the castle guard for a campaign. */
@@ -425,8 +436,8 @@ public final class ComputerKing {
                 continue;
             }
             boolean inCastle = s.settlementAt(e.pos).map(st -> st.castle).orElse(false);
-            if (inCastle ? prey.contains(e.owner) && dareCastle(s, u.owner, e.owner) && u.pos.distance(e.pos) <= PREY_DISTANCE
-                    : u.pos.distance(e.pos) <= range || prey.contains(e.owner) && u.pos.distance(e.pos) <= PREY_DISTANCE) {
+            if (inCastle ? prey.contains(e.owner) && dareCastle(s, u.owner, e.owner) && u.pos.distance(e.pos) <= preyDistance(s)
+                    : u.pos.distance(e.pos) <= range || prey.contains(e.owner) && u.pos.distance(e.pos) <= preyDistance(s)) {
                 targets.add(e.pos);
             }
         }
@@ -447,7 +458,7 @@ public final class ComputerKing {
     private static List<Order> march(GameState s, Unit u, Pos goal, Set<Pos> claimed, boolean strike) {
         List<Pos> path = new ArrayList<>();
         Pos at = u.pos;
-        int points = u.type.move;
+        int points = s.balance.move(u.type);
         while (points > 0 && !at.equals(goal) && !(strike && at.isNeighbour(goal))) {
             Optional<Pos> step = stepFrom(s, u, at, goal, claimed);
             if (step.isEmpty()) {

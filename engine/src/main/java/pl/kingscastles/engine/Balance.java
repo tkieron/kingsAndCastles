@@ -1,6 +1,7 @@
 package pl.kingscastles.engine;
 
 import pl.kingscastles.engine.model.Enums.TaxRate;
+import pl.kingscastles.engine.model.UnitType;
 
 /**
  * Every economic number in one place, so balancing after test games means editing one file.
@@ -194,6 +195,22 @@ public class Balance {
     public int favouriteTerrainBonus = 1;
     /** A Knight attacking a field of forest or hills loses this much: horses get stuck. */
     public int knightRoughTerrainPenalty = 1;
+
+    /**
+     * Movement of every unit in percent of its own {@link UnitType#move}: 100 = as designed, 200 = twice as far.
+     * Only for trying numbers in simulations so far (sim/MovementSim); games use 100.
+     */
+    public int movePercent = 100;
+    /**
+     * true = walking is free: an army may walk in any move (buildings, economy, diplomacy), only training and attacking
+     * count as the Army move. Only for simulations so far (sim/MovementSim); games use false.
+     */
+    public boolean freeMarch = false;
+
+    /** Movement points of this unit type under {@link #movePercent} (rounded down, at least 1). */
+    public int move(UnitType t) {
+        return Math.max(1, t.move * movePercent / 100);
+    }
 
     // settlements
     public int territoryRadius = 2;

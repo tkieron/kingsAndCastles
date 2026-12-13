@@ -312,12 +312,12 @@ public final class TurnResolver {
             s.unit(m.unitId()).ifPresent(u -> {
                 paths.put(u.id, new ArrayDeque<>(m.path()));
                 seq.put(u.id, o.seq);
-                points.put(u.id, u.type.move);
+                points.put(u.id, b.move(u.type));
             });
         }
         int maxTicks = 0;
         for (UnitType t : UnitType.values()) {
-            maxTicks = Math.max(maxTicks, t.move);
+            maxTicks = Math.max(maxTicks, b.move(t));
         }
         for (int tick = 0; tick < maxTicks; tick++) {
             Map<Integer, Pos> want = new LinkedHashMap<>();
