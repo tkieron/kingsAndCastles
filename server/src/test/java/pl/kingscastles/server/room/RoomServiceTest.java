@@ -143,9 +143,12 @@ class RoomServiceTest {
     void theFirstTenTurnsGetHalfAsMuchTimeAgain() {
         RoomService s = service();
         Room room = s.create(new RoomSettings(30, 20, TWO_CHILDREN_NO_CLOCK.seats(), Controller.AI_BEGINNER));
-        s.join(room.code(), "Ania");
+        Player ania = s.join(room.code(), "Ania");
         s.start(room.code(), room.record.hostToken);
         for (int turn = 1; turn <= 12; turn++) {
+            if (turn > 1) {
+                s.summaryRead(room.code(), ania.token());
+            }
             long delay = room.timer.getDelay(java.util.concurrent.TimeUnit.SECONDS);
             long shown = (room.turnEndsAt() - System.currentTimeMillis()) / 1000;
             if (turn <= RoomSettings.WARMUP_TURNS) {
@@ -469,6 +472,9 @@ class RoomServiceTest {
         s.ready(room.code(), p.get(3).token(), true);
         assertEquals(2, room.game.state().turn, "everyone done still ends the turn at once");
         assertFalse(room.shortened(), "the next turn starts whole");
+        for (int i = 0; i < 3; i++) {
+            s.summaryRead(room.code(), p.get(i).token());
+        }
         assertEquals(room.turnStartedAt + 90_000, room.turnEndsAt());
         s.stop();
     }
@@ -514,6 +520,147 @@ class RoomServiceTest {
         s.ready(room.code(), p.get(0).token(), true);
         s.ready(room.code(), p.get(1).token(), true);
         assertEquals(2, room.game.state().turn, "two of the three who play are most");
+        s.stop();
+    }
+    // ------------------------------------------------------------------ the clock waits for the turn summary
+
+    private static void allReady(RoomService s, Room room, List<Player> p) {
+        for (Player x : p) {
+            s.ready(room.code(), x.token(), true);
+        }
+    }
+
+    @Test
+    void theNextTurnsClockWaitsUntilMostChildrenHaveClosedTheSummary() {
+        RoomService s = service();
+        Room room = s.create(children(3, 30, false));
+        List<Player> p = startWith(s, room, 3);
+        assertNotNull(room.turnEndsAt(), "turn 1 has no summary before it: its clock starts with the game");
+        allReady(s, room, p);
+        assertEquals(2, room.game.state().turn);
+        assertTrue(room.waitingForSummary());
+        assertNull(room.turnEndsAt(), "the clock waits while the children read what happened");
+        List<RoomService.Change> changes = new ArrayList<>();
+        s.addListener((r, c) -> changes.add(c));
+
+        s.summaryRead(room.code(), p.get(0).token());
+        s.summaryRead(room.code(), p.get(0).token());
+        assertNull(room.turnEndsAt(), "one of three is not most, closing twice counts once");
+        assertEquals(java.util.Set.of(Room.kingdomOfSeat(0)), room.summaryRead());
+
+        long before = System.currentTimeMillis();
+        s.summaryRead(room.code(), p.get(1).token());
+        assertFalse(room.waitingForSummary(), "two of three start the clock, for the third too");
+        assertTrue(room.turnEndsAt() >= before + 45_000, "turn 2 gets its whole time from now: 30 s + half");
+        assertEquals(List.of(RoomService.Change.READY, RoomService.Change.READY), changes, "everyone hears it, a second close is silent");
+
+        s.summaryRead(room.code(), p.get(2).token());
+        assertFalse(room.waitingForSummary(), "closing it late changes nothing");
+        s.stop();
+    }
+
+    @Test
+    void twoChildrenBothCloseTheSummary() {
+        RoomService s = service();
+        Room room = s.create(children(2, 30, false));
+        List<Player> p = startWith(s, room, 2);
+        allReady(s, room, p);
+        s.summaryRead(room.code(), p.get(0).token());
+        assertNull(room.turnEndsAt(), "one of two is half, not most");
+        s.summaryRead(room.code(), p.get(1).token());
+        assertNotNull(room.turnEndsAt());
+        s.stop();
+    }
+
+    @Test
+    void theClockStartsAnywayAfterHalfAMinute() {
+        RoomService s = service();
+        Room room = s.create(children(2, 30, false));
+        List<Player> p = startWith(s, room, 2);
+        allReady(s, room, p);
+        long delay = room.timer.getDelay(java.util.concurrent.TimeUnit.SECONDS);
+        assertTrue(delay > 25 && delay <= RoomSettings.SUMMARY_WAIT_SECONDS, "was " + delay);
+        room.timer.cancel(false);
+        // a stale wake-up (from before a freeze) does nothing
+        s.summaryTimeUp(room, room.clockRun - 1);
+        assertNull(room.turnEndsAt());
+        // run what the clock would run
+        s.summaryTimeUp(room, room.clockRun);
+        assertFalse(room.waitingForSummary());
+        assertNotNull(room.turnEndsAt());
+        s.stop();
+    }
+
+    @Test
+    void childrenMayGiveOrdersWhileOthersReadAndTheirReadyCounts() {
+        RoomService s = service();
+        Room room = s.create(children(4, 60, true));
+        List<Player> p = startWith(s, room, 4);
+        allReady(s, room, p);
+        assertTrue(s.submitOrders(room.code(), p.get(0).token(), List.of(new Order.SetTax(TaxRate.HIGH))).isEmpty());
+        s.ready(room.code(), p.get(0).token(), true);
+        s.ready(room.code(), p.get(1).token(), true);
+        assertFalse(room.shortened(), "nothing to cut while the clock waits");
+        for (int i = 0; i < 3; i++) {
+            s.summaryRead(room.code(), p.get(i).token());
+        }
+        assertTrue(room.shortened(), "half of four were already done: the turn starts a quarter shorter");
+        assertEquals(room.turnStartedAt + 67_500, room.turnEndsAt(), "turn 2 is a warm-up turn: 90 s minus a quarter");
+
+        s.ready(room.code(), p.get(2).token(), true);
+        s.ready(room.code(), p.get(3).token(), true);
+        assertEquals(3, room.game.state().turn, "everyone done ends the turn, as before");
+        s.stop();
+    }
+
+    @Test
+    void aFreezeWhileReadingStartsTheWholeClockOnResume() {
+        RoomService s = service();
+        Room room = s.create(children(3, 30, false));
+        List<Player> p = startWith(s, room, 3);
+        allReady(s, room, p);
+        s.pause(room.code(), p.get(0).token(), true);
+        assertFalse(room.waitingForSummary());
+        s.summaryRead(room.code(), p.get(1).token());
+        assertTrue(room.summaryRead().isEmpty(), "closing the summary while frozen changes nothing");
+        s.pause(room.code(), p.get(0).token(), false);
+        assertNotNull(room.turnEndsAt(), "Resume starts the clock, as it always did");
+        assertFalse(room.waitingForSummary());
+        s.stop();
+    }
+
+    @Test
+    void withoutAClockOrWithoutChildrenNothingWaits() {
+        RoomService s = service();
+        Room room = s.create(TWO_CHILDREN_NO_CLOCK);
+        Player ania = s.join(room.code(), "Ania");
+        s.start(room.code(), room.record.hostToken);
+        s.ready(room.code(), ania.token(), true);
+        assertEquals(2, room.game.state().turn);
+        assertFalse(room.waitingForSummary(), "no clock, nothing to hold back");
+
+        Room other = s.create(children(1, 30, false));
+        List<Player> p = startWith(s, other, 1);
+        other.game.state().kingdom(Room.kingdomOfSeat(0)).autopilot = true;
+        s.hostEndTurn(other.code(), other.record.hostToken);
+        assertFalse(other.waitingForSummary(), "only the computer plays: nobody reads, the clock runs");
+        assertNotNull(other.turnEndsAt());
+        assertEquals("error.notInRoom", assertThrows(GameException.class, () -> s.summaryRead(other.code(), "stranger")).key);
+        s.stop();
+    }
+
+    @Test
+    void childrenOnAutopilotDoNotHoldTheClock() {
+        RoomService s = service();
+        Room room = s.create(children(3, 30, false));
+        List<Player> p = startWith(s, room, 3);
+        room.game.state().kingdom(Room.kingdomOfSeat(2)).autopilot = true;
+        s.ready(room.code(), p.get(0).token(), true);
+        s.ready(room.code(), p.get(1).token(), true);
+        s.summaryRead(room.code(), p.get(0).token());
+        assertNull(room.turnEndsAt(), "one of the two who play is not most");
+        s.summaryRead(room.code(), p.get(1).token());
+        assertNotNull(room.turnEndsAt());
         s.stop();
     }
 }

@@ -73,7 +73,10 @@ public final class Views {
                         // this game's movement in percent of every unit's own move (200 from rules version 11)
                         int movePercent,
                         // castles cannot be taken until the end of this turn (15 from rules version 11, 9 before)
-                        int castleProtectedUntilTurn) {
+                        int castleProtectedUntilTurn,
+                        // the turn's clock waits until most children have closed the turn summary
+                        boolean waitingForSummary,
+                        Set<String> summaryRead) {
     }
 
     /**

@@ -31,11 +31,13 @@ import java.util.concurrent.ConcurrentHashMap;
  *   {"type":"hello","code":"123456","token":"..."}      player token, or "hostToken" for the host's screen
  *   {"type":"orders","orders":[{"order":"build",...}]}  replaces this turn's orders
  *   {"type":"ready","ready":true}
+ *   {"type":"summaryRead"}                              the child closed the turn summary
  *   {"type":"endTurn"}                                  host only
  *   {"type":"pause","paused":true}                      freeze the game (false: carry on); a child or the host
  *   {"type":"ping"}
  * server → client
- *   {"type":"lobby",...}   {"type":"state",...}   {"type":"ready","ready":[...],"turnEndsAt":...,"shortened":false}
+ *   {"type":"lobby",...}   {"type":"state",...}   {"type":"ready","ready":[...],"turnEndsAt":...,"shortened":false,
+ *                                                     "waitingForSummary":true,"summaryRead":[...]}
  *   {"type":"problems","problems":[...]}   {"type":"ordersOk"}   {"type":"error","error":"error.key"}   {"type":"pong"}
  * </pre>
  * A new "state" is sent to everyone when a turn ends or the game is frozen or resumed; it carries last turn's report.
@@ -90,6 +92,10 @@ public class GameSocket extends TextWebSocketHandler implements RoomService.List
                 case "ready" -> {
                     Client c = client(session);
                     rooms.ready(c.code, c.token, msg.path("ready").asBoolean(true));
+                }
+                case "summaryRead" -> {
+                    Client c = client(session);
+                    rooms.summaryRead(c.code, c.token);
                 }
                 case "endTurn" -> {
                     Client c = client(session);
@@ -169,7 +175,10 @@ public class GameSocket extends TextWebSocketHandler implements RoomService.List
         }
     }
 
-    /** Who is ready, and the turn's end: "end when most are done" may have just moved it closer. */
+    /**
+     * Who is ready, and the turn's end: "end when most are done" may have just moved it closer, or the clock has just
+     * started because most children closed the turn summary.
+     */
     private static Map<String, Object> readyMessage(Room room) {
         Map<String, Object> out = new LinkedHashMap<>();
         synchronized (room) {
@@ -179,6 +188,8 @@ public class GameSocket extends TextWebSocketHandler implements RoomService.List
                 out.put("turnEndsAt", room.turnEndsAt());
             }
             out.put("shortened", room.shortened());
+            out.put("waitingForSummary", room.waitingForSummary());
+            out.put("summaryRead", room.summaryRead());
         }
         return out;
     }

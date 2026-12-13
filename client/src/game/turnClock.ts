@@ -36,3 +36,14 @@ export function longestGameMinutes(turnSeconds: number, maxTurns: number): numbe
   for (let turn = 1; turn <= maxTurns; turn++) sum += secondsForTurn(turnSeconds, turn);
   return Math.ceil(sum / 60);
 }
+
+/**
+ * The same rule as RoomSettings.summaryRead on the server: after a turn the next turn's clock waits until more than
+ * half of the children who play have closed the turn summary (1 of 1, 2 of 2, 2 of 3, 3 of 4). Nobody counted: at once.
+ */
+export function summaryRead(read: number, players: number): boolean {
+  return players <= 0 || read * 2 > players;
+}
+
+/** The clock starts anyway this long after a turn ended, so a child who walked away never holds up the game. */
+export const SUMMARY_WAIT_SECONDS = 30;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TURN_SECONDS, early, longestGameMinutes, secondsForTurn, shortenedEnd, TURN_LENGTHS, WARMUP_TURNS } from '../src/game/turnClock';
+import { DEFAULT_TURN_SECONDS, early, longestGameMinutes, secondsForTurn, shortenedEnd, SUMMARY_WAIT_SECONDS, summaryRead, TURN_LENGTHS, WARMUP_TURNS } from '../src/game/turnClock';
 
 describe('turn clock', () => {
   it('gives the first ten turns half as much time again', () => {
@@ -55,5 +55,24 @@ describe('end the turn when most are done', () => {
   it('cuts a quarter of the full turn, leaving at least 5 s', () => {
     expect(shortenedEnd(0, 90, 10_000)).toBe(67_500);
     expect(shortenedEnd(0, 45, 40_000)).toBe(45_000);
+  });
+
+  it('starts the next turn when more than half of the children have closed the summary', () => {
+    expect(summaryRead(0, 0)).toBe(true);
+    expect(summaryRead(1, 1)).toBe(true);
+    expect(summaryRead(1, 2)).toBe(false);
+    expect(summaryRead(2, 2)).toBe(true);
+    expect(summaryRead(1, 3)).toBe(false);
+    expect(summaryRead(2, 3)).toBe(true);
+    expect(summaryRead(2, 4)).toBe(false);
+    expect(summaryRead(3, 4)).toBe(true);
+  });
+
+  it('waits for the summary as long as the server does', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const java = readFileSync(join(__dirname, '../../server/src/main/java/pl/kingscastles/server/room/RoomSettings.java'), 'utf8');
+    expect(java).toContain(`SUMMARY_WAIT_SECONDS = ${SUMMARY_WAIT_SECONDS};`);
+    expect(java).toContain('read * 2 > players');
   });
 });

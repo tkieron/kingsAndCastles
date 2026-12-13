@@ -116,4 +116,17 @@ class RoomSettingsTest {
         assertEquals(RoomSettings.Early.NONE, most(30).early(0, 3));
         assertEquals(RoomSettings.Early.NONE, most(30).early(0, 0));
     }
+
+    @Test
+    void mostChildrenHaveReadTheSummaryWhenMoreThanHalfHave() {
+        assertTrue(RoomSettings.summaryRead(0, 0), "nobody to wait for");
+        assertTrue(RoomSettings.summaryRead(1, 1));
+        assertFalse(RoomSettings.summaryRead(1, 2));
+        assertTrue(RoomSettings.summaryRead(2, 2));
+        assertFalse(RoomSettings.summaryRead(1, 3));
+        assertTrue(RoomSettings.summaryRead(2, 3));
+        assertFalse(RoomSettings.summaryRead(2, 4));
+        assertTrue(RoomSettings.summaryRead(3, 4));
+        assertTrue(RoomSettings.summaryRead(4, 7));
+    }
 }

@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -263,17 +264,7 @@ public class RoomService {
             }
             endNow = allReady(room);
             if (!endNow) {
-                int players = 0;
-                int done = 0;
-                for (Kingdom k : room.game.state().kingdoms.values()) {
-                    if (k.isHuman() && !k.autopilot) {
-                        players++;
-                        if (room.ready.contains(k.id)) {
-                            done++;
-                        }
-                    }
-                }
-                switch (room.record.settings.early(done, players)) {
+                switch (room.record.settings.early(counted(room, room.ready), counted(room, null))) {
                     case END -> endNow = true;
                     case SHORTEN -> shorten(room, turn);
                     case NONE -> { }
@@ -301,6 +292,43 @@ public class RoomService {
             turn = room.game.state().turn;
         }
         endTurn(room, turn);
+    }
+
+    /**
+     * The child closed the turn summary. When most of the children have, the turn's clock starts for everyone at the
+     * same moment, also for those still reading ({@link RoomSettings#summaryRead}). Closing it again, late, while the
+     * game is frozen or in a game without a clock changes nothing.
+     */
+    public void summaryRead(String code, String token) {
+        Room room = room(code);
+        synchronized (room) {
+            if (room.record.status != RoomRecord.Status.PLAYING || room.game == null) {
+                throw new GameException("error.notPlaying");
+            }
+            String kingdom = kingdomOf(room, token).orElseThrow(() -> new GameException("error.notInRoom"));
+            if (!room.waitingForSummary || room.record.paused || !room.summaryRead.add(kingdom)) {
+                return;
+            }
+            room.game.markPresent(kingdom);
+            if (RoomSettings.summaryRead(counted(room, room.summaryRead), counted(room, null))) {
+                startClockAfterSummary(room);
+            }
+        }
+        fire(room, Change.READY);
+    }
+
+    /**
+     * Children who play (not computer kings, not children the computer took over), only those in {@code among}
+     * when it is given. Call while holding the room's lock.
+     */
+    private static int counted(Room room, Set<String> among) {
+        int n = 0;
+        for (Kingdom k : room.game.state().kingdoms.values()) {
+            if (k.isHuman() && !k.autopilot && (among == null || among.contains(k.id))) {
+                n++;
+            }
+        }
+        return n;
     }
 
     private boolean allReady(Room room) {
@@ -340,15 +368,69 @@ public class RoomService {
                 room.record.status = RoomRecord.Status.FINISHED;
                 room.turnEndsAt = null;
             } else {
-                startTurnClock(room);
+                waitForSummary(room);
             }
             store.save(room.record);
         }
         fire(room, Change.TURN);
     }
 
+    /**
+     * A new turn begins with its summary on every child's screen, and its clock waits until most of them have closed
+     * it ({@link #summaryRead}), or {@link RoomSettings#SUMMARY_WAIT_SECONDS} at most. Children may already give
+     * orders and press Ready meanwhile. Call while holding the room's lock.
+     */
+    private void waitForSummary(Room room) {
+        if (room.record.settings.secondsForTurn(room.game.state().turn) <= 0 || counted(room, null) == 0) {
+            startTurnClock(room);
+            return;
+        }
+        room.waitingForSummary = true;
+        room.summaryRead.clear();
+        room.shortened = false;
+        room.turnEndsAt = null;
+        long run = ++room.clockRun;
+        room.timer = clock.schedule(() -> {
+            try {
+                summaryTimeUp(room, run);
+            } catch (RuntimeException e) {
+                log.error("Starting the clock failed in room {}", room.code(), e);
+            }
+        }, RoomSettings.SUMMARY_WAIT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    /** Nobody, or too few, closed the summary in time: the clock starts anyway, unless something else came first. */
+    void summaryTimeUp(Room room, long run) {
+        synchronized (room) {
+            if (room.clockRun != run || !room.waitingForSummary || room.record.paused
+                    || room.record.status != RoomRecord.Status.PLAYING) {
+                return;
+            }
+            startClockAfterSummary(room);
+        }
+        fire(room, Change.READY);
+    }
+
+    /**
+     * The turn's clock starts now, with its full time. Children who pressed Ready while reading still count: half of
+     * an even number of them cut the turn short at once. Call while holding the room's lock.
+     */
+    private void startClockAfterSummary(Room room) {
+        if (room.timer != null) {
+            room.timer.cancel(false);
+            room.timer = null;
+        }
+        startTurnClock(room);
+        int turn = room.game.state().turn;
+        if (room.record.settings.early(counted(room, room.ready), counted(room, null)) == RoomSettings.Early.SHORTEN) {
+            shorten(room, turn);
+        }
+    }
+
     private void startTurnClock(Room room) {
         room.shortened = false;
+        room.waitingForSummary = false;
+        room.summaryRead.clear();
         int seconds = room.record.settings.secondsForTurn(room.game.state().turn);
         if (seconds <= 0) {
             room.turnEndsAt = null;
@@ -409,6 +491,8 @@ public class RoomService {
         }
         room.turnEndsAt = null;
         room.shortened = false;
+        room.waitingForSummary = false;
+        room.summaryRead.clear();
     }
 
     // ------------------------------------------------------------------ freezing a game

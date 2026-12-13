@@ -141,6 +141,10 @@ export interface GameState {
   endWhenMostDone?: boolean;
   /** ... and half of the children already cut this turn short. */
   shortened?: boolean;
+  /** The turn's clock has not started yet: it waits until most children have closed the turn summary. */
+  waitingForSummary?: boolean;
+  /** Kingdoms whose child closed this turn's summary. */
+  summaryRead?: string[];
 }
 
 export interface Problem { orderIndex: number; key: string }

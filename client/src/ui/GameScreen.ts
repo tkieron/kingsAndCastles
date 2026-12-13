@@ -16,6 +16,7 @@ import { grosikSvg } from './grosik';
 import { castleIcon, icon, moodFace, type IconName } from './art';
 import { avatarSvg, avatarWho } from '../game/avatars';
 import { placeOf, race, standings } from '../game/standings';
+import { SUMMARY_WAIT_SECONDS } from '../game/turnClock';
 import { relationsOf } from '../game/relations';
 import { clock, eventText, happinessText, kingdomName, ledgerText, niceParams, PALACE_NEWS, palaceMark, orderText, placeName, playerLabel, season, setRealms, vassalNews } from '../game/text';
 import type {
@@ -278,6 +279,10 @@ export class GameScreen {
         } else if (!this.summary && !this.tutorial) {
           this.showIntro();
         }
+        // back on the screen after a reload while the others read: no summary here to close, so it counts as closed
+        if (m.state.waitingForSummary && m.state.me && !this.summary && !m.state.summaryRead?.includes(m.state.me)) {
+          this.conn.summaryRead();
+        }
         this.showFrozen();
         return;
       }
@@ -287,6 +292,9 @@ export class GameScreen {
           // "end when most are done" may have just moved the end of the turn closer
           if (m.turnEndsAt) this.state.turnEndsAt = m.turnEndsAt;
           this.state.shortened = !!m.shortened;
+          // ... or most children closed the turn summary and the clock has just started
+          this.state.waitingForSummary = !!m.waitingForSummary;
+          this.state.summaryRead = m.summaryRead ?? [];
         }
         this.render();
         return;
@@ -839,7 +847,8 @@ export class GameScreen {
       this.header.append(logo);
       return;
     }
-    this.timeEl = h('span', { class: 'big-num gold-light' }, s.turnEndsAt ? '' : s.paused ? `❄ ${t('pause.short')}` : t('game.noLimit'));
+    this.timeEl = h('span', { class: 'big-num gold-light' }, s.turnEndsAt ? '' : s.paused ? `❄ ${t('pause.short')}`
+      : s.waitingForSummary ? this.summaryWaitText() : t('game.noLimit'));
     this.barEl = h('div', { class: 'bar-fill' });
     const help = this.me() ? h('button', {
       class: 'btn small help', title: t('tut.help'), 'aria-label': t('tut.help'), onclick: () => this.showTutorial(true),
@@ -868,7 +877,8 @@ export class GameScreen {
           icon('calendar', 20), h('span', { class: 'season-text' }, `${season(s.turn)} `), h('b', {}, `${s.turn}/${s.maxTurns}`)),
         ...this.castleNotice(),
         // without a turn clock there is nothing to count down: no need to say so in the folded bar
-        ...(s.turnEndsAt || s.paused ? [h('span', { class: 'mini', title: t('w.time') }, s.paused ? '' : '⏳ ', this.timeEl)] : []),
+        ...(s.turnEndsAt || s.paused || s.waitingForSummary
+          ? [h('span', { class: 'mini', title: t('w.time') }, s.turnEndsAt ? '⏳ ' : '', this.timeEl)] : []),
         ...(me ? [
           h('span', { class: 'mini me-mini', title: playerLabel(me) },
             h('span', { class: 'chip-avatar', style: `border-color:${me.color}` }, avatarSvg(me.avatar, 22)), h('b', {}, kingdomName(me.id))),
@@ -1806,6 +1816,14 @@ export class GameScreen {
         h('span', { class: 'dot', style: `background:${k.color}` }), `${kingdomName(k.id)} – ${k.prestige}${palaceMark(k, this.rules.balance.palaceInstallments)}`))));
   }
 
+  /** While the clock waits for the turn summary: "⏳ read 1 of 3" (or just "⏳ waiting" for a child playing alone). */
+  private summaryWaitText(): string {
+    const s = this.state!;
+    const players = s.kingdoms.filter((k) => k.controller === 'HUMAN' && !k.autopilot);
+    const read = players.filter((k) => s.summaryRead?.includes(k.id)).length;
+    return this.solo() ? `⏳ ${t('sumWait.short')}` : `⏳ ${t('sumWait.count', { n: read, all: players.length })}`;
+  }
+
   /** After a turn: gold and food before and after, where the gold went, and what happened to the child's kingdom. */
   private showSummary(old: { gold: number; food: number }, prestigeBefore?: Record<string, number>): void {
     const s = this.state!;
@@ -1815,6 +1833,8 @@ export class GameScreen {
     const close = () => {
       this.summary?.remove();
       this.summary = undefined;
+      // most children closing it starts the new turn's clock for everyone
+      if (this.state?.waitingForSummary) this.conn.summaryRead();
       this.backToMap();
       window.removeEventListener('keydown', onKey);
       this.showIntro();
@@ -1855,6 +1875,7 @@ export class GameScreen {
           ? h('ul', { class: 'sum-events' }, ...aboutMe.slice(0, 6).map((e) => h('li', {}, eventText(e, { short: true }))))
           : h('p', { class: 'small' }, t('sum.nothing')),
         h('p', { class: 'small muted-dark' }, t('sum.more')),
+        s.waitingForSummary ? h('p', { class: 'small sum-clock' }, t(this.solo() ? 'sumWait.solo' : 'sumWait.text', { n: s.turn, s: SUMMARY_WAIT_SECONDS })) : null,
         next));
     document.body.append(this.summary);
     window.addEventListener('keydown', onKey);

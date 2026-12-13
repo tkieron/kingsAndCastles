@@ -19,6 +19,10 @@ public class Room {
     /** "End when most are done" already cut this turn short: it happens once per turn. */
     boolean shortened;
     ScheduledFuture<?> timer;
+    /** The turn just began and its clock waits until most children have closed the turn summary. */
+    boolean waitingForSummary;
+    /** Kingdoms whose child closed this turn's summary. */
+    final Set<String> summaryRead = new HashSet<>();
     TurnReport lastReport;
     /** Counts the turn clocks started, so a clock left over from before a pause never ends the new turn. */
     long clockRun;
@@ -53,6 +57,15 @@ public class Room {
     /** "End when most are done" cut this turn's time short. */
     public boolean shortened() {
         return shortened;
+    }
+
+    /** The clock of this turn has not started yet: most children are still reading the turn summary. */
+    public boolean waitingForSummary() {
+        return waitingForSummary;
+    }
+
+    public Set<String> summaryRead() {
+        return Set.copyOf(summaryRead);
     }
 
     public boolean paused() {
