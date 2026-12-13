@@ -70,6 +70,18 @@ people get +1 happiness point every turn and it has +25 prestige; with 80 fields
 that it does not snowball: over 40 computer games a kingdom given two extra villages wins 16 instead of 15 times and
 castles are taken as often as before (`-Dexpander=true`, `-Dset=prestigeEmpire=...`).
 
+Faster armies (rules version 11): every unit walks twice its own move (`Balance.movePercent` 200: a Spearman 4 meadows
+a turn, a Knight 6), so a march to a neighbour's castle takes about 2 turns instead of 4 and the farther kingdoms come
+within reach. Castles are protected until the end of turn 15 instead of 9 (`castleProtectedUntilTurn`), so nobody is
+knocked out before the game gets going; the top bar shows "Castles safe until turn 15" and every castle carries a blue
+shield until then, then for one turn "Castles can be taken now!". Computer kings are bolder (`Balance.boldKings`): they
+look for prey as far as their armies walk, keep marching every turn while on campaign, an advanced king attacks a
+neighbour it merely outnumbers, a pro king starts a campaign with two soldiers beside the guard, and a castle is
+stormed with half as many soldiers again. `sim/MovementSim.java` measures it: over 80 computer games of 60 turns
+castles taken per game went from 1.9 to 3.2, a military win before the last turn from 1 to 13 games (around turn 48),
+while early vassals by turn 20 rose only from 0.6 to 0.7 per game. Older games keep their movement, protection and
+careful kings (`Balance.forVersion`); the server and the offline engine tell the client each game's own numbers.
+
 People's happiness is counted in points at the end of every turn (`turn/Happiness.java`): low tax +1, medium 0,
 high −2; +1 for every Market, Inn and Walls (and the finished Great Palace); −1 for every soldier above one per two
 families (settlers do not count); −2 when the food ran out; +1 for a big kingdom and +2 for an empire. 3 points or more is happy (prestige bonus), below 0 is

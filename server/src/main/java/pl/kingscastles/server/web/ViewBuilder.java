@@ -87,7 +87,8 @@ public final class ViewBuilder {
                 treaties, proposals, myOrders, room.ready(), s.finished, List.copyOf(s.winners), s.winReason,
                 room.lastReport().map(r -> report(r, me)).orElse(null),
                 room.record.paused, room.record.paused ? room.record.pausedBy : null,
-                room.record.settings.endWhenMostDone(), room.shortened(), s.balance.surrender);
+                room.record.settings.endWhenMostDone(), room.shortened(), s.balance.surrender,
+                s.balance.movePercent, s.balance.castleProtectedUntilTurn);
     }
 
     static Views.MapView map(GameState s) {

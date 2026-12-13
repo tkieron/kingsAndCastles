@@ -30,7 +30,8 @@ import java.util.Set;
  * soldier in its castle and fights enemies that come onto its land. Beginner builds and never marches out.
  * Advanced also marches on a neighbour it clearly outnumbers (mostly its villages). Pro also trades, makes
  * friends and runs one campaign at a time against the weakest neighbour with a group of soldiers. Kings only
- * storm a castle with at least twice the enemy's soldiers.
+ * storm a castle with at least twice the enemy's soldiers. Since rules version 11 kings are bolder
+ * ({@code Balance.boldKings}): see {@link #prey}, {@link #preyDistance} and {@code dareCastle}.
  */
 public final class ComputerKing {
 
@@ -47,7 +48,9 @@ public final class ComputerKing {
         int armySize = s.unitsOf(kingdomId).size();
         boolean armyFirst = armySize == 0
                 || (s.turn > s.balance.peaceTurns && !intruders(s, Territory.of(s), kingdomId).isEmpty())
-                || (level != Controller.AI_BEGINNER && s.turn > s.balance.peaceTurns && s.turn % 2 == 0);
+                || (level != Controller.AI_BEGINNER && s.turn > s.balance.peaceTurns && s.turn % 2 == 0)
+                // a bold king on campaign keeps marching instead of stopping every other turn to build
+                || (s.balance.boldKings && s.turn > s.balance.peaceTurns && !prey(s, kingdomId, level).isEmpty());
         return keepValid(s, kingdomId, oneMove(s, kingdomId, wishes, armyFirst));
     }
 
@@ -66,10 +69,6 @@ public final class ComputerKing {
                     .limit(OrderValidator.ordersAllowed(s, kingdomId, kind)).forEach(out::add);
             // an Army move takes every army along
             moves.stream().filter(o -> o.category() == kind && o.armyStep()).forEach(out::add);
-            if (s.balance.freeMarch && kind != Order.Category.ARMY) {
-                // walking is free: the armies walk in any move, only attacks wait for an Army move
-                moves.stream().filter(o -> o instanceof Order.Move).forEach(out::add);
-            }
         }
         return out;
     }
@@ -333,8 +332,9 @@ public final class ComputerKing {
 
     /**
      * Kingdoms this king dares to attack. Beginner: nobody. Advanced: a hostile neighbour it clearly outnumbers
-     * (half as many soldiers again, and at least two of its own to spare beside the castle guard). Pro: one
-     * campaign at a time, against the weakest hostile neighbour, once it has a group of soldiers to send together.
+     * (half as many soldiers again, a bold king: more soldiers; and at least two of its own to spare beside the castle
+     * guard). Pro: one campaign at a time, against the weakest hostile neighbour, once it has a group of soldiers to send
+     * together (three beside the guard, a bold king two). Only neighbours within {@link #preyDistance}.
      */
     static Set<String> prey(GameState s, String kingdomId, Controller level) {
         if (level == Controller.AI_BEGINNER) {
@@ -355,13 +355,14 @@ public final class ComputerKing {
             Set<String> out = new HashSet<>();
             for (Kingdom o : near) {
                 int theirs = Happiness.soldiers(s, o.id);
-                if (mine - 1 >= ADVANCED_ATTACKERS && 2 * mine >= 3 * theirs) {
+                boolean stronger = s.balance.boldKings ? mine > theirs : 2 * mine >= 3 * theirs;
+                if (mine - 1 >= ADVANCED_ATTACKERS && stronger) {
                     out.add(o.id);
                 }
             }
             return out;
         }
-        if (mine - 1 < PRO_CAMPAIGN) {
+        if (mine - 1 < (s.balance.boldKings ? BOLD_PRO_CAMPAIGN : PRO_CAMPAIGN)) {
             return Set.of();
         }
         return near.stream()
@@ -370,9 +371,14 @@ public final class ComputerKing {
                 .map(o -> Set.of(o.id)).orElse(Set.of());
     }
 
-    /** A castle is stormed only by a king at least twice as strong: villages are the usual prize. */
+    /**
+     * A castle is stormed only by a king at least twice as strong (a bold king: half as strong again): villages are the
+     * usual prize.
+     */
     private static boolean dareCastle(GameState s, String me, String them) {
-        return Happiness.soldiers(s, me) >= CASTLE_ADVANTAGE * Happiness.soldiers(s, them);
+        int mine = Happiness.soldiers(s, me);
+        int theirs = Happiness.soldiers(s, them);
+        return s.balance.boldKings ? 2 * mine >= 3 * theirs : mine >= CASTLE_ADVANTAGE * theirs;
     }
 
     /** How many times more soldiers a king wants before it storms a castle. */
@@ -380,17 +386,17 @@ public final class ComputerKing {
 
     /** How far from our castle a neighbour's settlement may be for us to march on it. */
     static final int PREY_DISTANCE = 10;
-    /** Only for simulations (sim/MovementSim): 0 = PREY_DISTANCE grows with Balance.movePercent, more = this distance. */
-    public static int preyDistanceForSim = 0;
 
-    /** How far a king looks for prey: farther when armies walk farther (Balance.movePercent). */
+    /** How far a king looks for prey; a bold king as far as its armies walk (Balance.movePercent). */
     static int preyDistance(GameState s) {
-        return preyDistanceForSim > 0 ? preyDistanceForSim : PREY_DISTANCE * s.balance.movePercent / 100;
+        return s.balance.boldKings ? PREY_DISTANCE * s.balance.movePercent / 100 : PREY_DISTANCE;
     }
     /** Soldiers an advanced king wants beside the castle guard before it attacks. */
     static final int ADVANCED_ATTACKERS = 2;
     /** Soldiers a pro king gathers beside the castle guard for a campaign. */
     static final int PRO_CAMPAIGN = 3;
+    /** ... and a bold pro king (Balance.boldKings). */
+    static final int BOLD_PRO_CAMPAIGN = 2;
 
     /**
      * The soldier who keeps the castle: the one already standing in it, or (when the castle is empty and enemies
@@ -429,7 +435,7 @@ public final class ComputerKing {
         if (defend.isPresent()) {
             return defend;
         }
-        int range = level == Controller.AI_ADVANCED ? 4 : 6;
+        int range = (level == Controller.AI_ADVANCED ? 4 : 6) * (s.balance.boldKings ? s.balance.movePercent : 100) / 100;
         List<Pos> targets = new ArrayList<>();
         for (Unit e : s.units) {
             if (!s.hostile(u.owner, e.owner)) {

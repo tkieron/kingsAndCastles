@@ -843,6 +843,22 @@ export function vassalCrown(overlord: string): THREE.Sprite {
   return s;
 }
 
+/** A blue shield floating over a castle while castles cannot be taken yet (the first turns of a game). */
+export function castleShield(): THREE.Sprite {
+  const tex = canvasTex(96, 96, (g) => {
+    g.beginPath(); g.moveTo(14, 10); g.lineTo(82, 10); g.lineTo(82, 46); g.quadraticCurveTo(80, 74, 48, 90);
+    g.quadraticCurveTo(16, 74, 14, 46); g.closePath();
+    g.fillStyle = '#3d8bfd'; g.fill();
+    g.lineWidth = 7; g.strokeStyle = '#ffffff'; g.stroke();
+    g.fillStyle = '#a9cdff';
+    g.beginPath(); g.moveTo(48, 20); g.lineTo(72, 20); g.lineTo(72, 46); g.quadraticCurveTo(70, 66, 48, 78); g.closePath(); g.fill();
+  });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, toneMapped: false }));
+  s.scale.set(0.3, 0.3, 1);
+  s.renderOrder = 5;
+  return s;
+}
+
 /** Trees for every forest field (and a few lone ones on meadows), as two instanced meshes. */
 export function trees(spots: { x: number; z: number; y: number; leafy: boolean; s: number; v: number }[]): THREE.Group {
   const g = new THREE.Group();

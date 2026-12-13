@@ -107,6 +107,24 @@ export function unitRule(rules: Rules, type: UnitType) {
   return rules.units.find((u) => u.type === type)!;
 }
 
+/**
+ * Movement points of this unit type in this game (the engine's Balance.move): its own move times the game's
+ * movePercent, rounded down, at least 1. Games from rules version 11 walk twice as far.
+ */
+export function unitMove(rules: Rules, state: Pick<GameState, 'movePercent'>, type: UnitType): number {
+  return Math.max(1, Math.floor(unitRule(rules, type).move * (state.movePercent ?? 100) / 100));
+}
+
+/** The last turn of this game in which castles cannot be taken (0 = never protected). */
+export function castlesProtectedUntil(rules: Rules, state: Pick<GameState, 'castleProtectedUntilTurn'>): number {
+  return state.castleProtectedUntilTurn ?? rules.balance.castleProtectedUntilTurn ?? 0;
+}
+
+/** Castles are still protected this turn: nobody can take one yet. */
+export function castlesProtectedNow(rules: Rules, state: Pick<GameState, 'turn' | 'castleProtectedUntilTurn'>): boolean {
+  return state.turn <= castlesProtectedUntil(rules, state);
+}
+
 export function buildingCost(rules: Rules, type: BuildingType): number {
   if (type === 'GREAT_PALACE') return rules.balance.palaceInstallment ?? 100;
   return rules.buildings.find((b) => b.type === type)?.cost ?? 0;
@@ -279,8 +297,9 @@ export function attackBlock(rules: Rules, state: GameState, target: Pos): Attack
   if (b.vassalPeace && (mine?.overlord === owner || theirs?.overlord === me)) return { key: 'why.vassal', params: { kingdom: owner } };
   if (turn <= (b.peaceTurns ?? 0)) return { key: 'why.openingPeace', params: { lastTurn: b.peaceTurns } };
   if (treaty('PACT')) return { key: 'why.pact', params: { kingdom: owner } };
-  if (!enemy && place?.castle && turn <= (b.castleProtectedUntilTurn ?? 0)) {
-    return { key: 'why.castleProtected', params: { lastTurn: b.castleProtectedUntilTurn } };
+  const until = castlesProtectedUntil(rules, state);
+  if (!enemy && place?.castle && turn <= until) {
+    return { key: 'why.castleProtected', params: { lastTurn: until } };
   }
   return undefined;
 }
@@ -288,5 +307,5 @@ export function attackBlock(rules: Rules, state: GameState, target: Pos): Attack
 /** A guard can be beaten, but its castle is still protected: the army will not walk in this turn. */
 export function castleStillProtected(rules: Rules, state: GameState, target: Pos): boolean {
   const place = state.settlements.find((s) => samePos(s.pos, target));
-  return !!place?.castle && place.owner !== state.me && state.turn <= (rules.balance.castleProtectedUntilTurn ?? 0);
+  return !!place?.castle && place.owner !== state.me && castlesProtectedNow(rules, state);
 }

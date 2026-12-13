@@ -197,6 +197,13 @@ export function drawVassalCrown(ctx: Ctx, x: number, y: number, s: number, overl
   p.shape([1, 3.4, 0.9, 1.5, 1.8, 2.3, 2.4, 1.1, 3, 2.3, 3.9, 1.5, 3.8, 3.4], PALETTE.gold, PALETTE.goldDark);
 }
 
+/** A blue shield in the castle's top right corner: castles cannot be taken yet (the first turns of a game). */
+export function drawCastleShield(ctx: Ctx, x: number, y: number, s: number): void {
+  const p = pen(ctx, x, y, s);
+  p.shape([6, 0.4, 10.6, 0.4, 10.6, 3, 8.3, 5.3, 6, 3], '#2f7cf6', '#ffffff');
+  p.shape([8.3, 1.1, 9.8, 1.1, 9.8, 2.8, 8.3, 4.3], '#a9cdff', false);
+}
+
 export function drawVillage(ctx: Ctx, x: number, y: number, s: number, roof: string): void {
   const p = pen(ctx, x, y, s);
   p.oval(5.5, 9.6, 5, 0.8, 'rgba(0,0,0,0.18)', false);

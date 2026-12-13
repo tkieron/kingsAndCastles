@@ -16,26 +16,22 @@ import pl.kingscastles.engine.turn.TurnReport;
 import java.util.*;
 
 /**
- * Not a test: would faster armies make wars happen? Compares unit movement as designed (100%) with 150% and 200%
- * ({@code Balance.movePercent}) and with free walking ({@code Balance.freeMarch}: walking needs no Army move).
+ * Not a test: do faster armies (rules version 11) make wars happen? Compares the rules before (version 10) with
+ * version 11 with and without the bolder computer kings ({@code Balance.boldKings}).
  * Part 1 measures on the maps how many turns of walking it takes from a castle to stand next to another castle.
  * Part 2 plays computer games and counts conquests, when they happen, how games end, early knock-outs, how long a
  * defender has between the first enemy on its land and losing the castle, and how knights do.
  * -Dseeds=40 -Dturns=60 -Donly=0,2 (variants by number) -Dset=castleProtectedUntilTurn=12,... (Balance numbers for every variant)
  */
 public class MovementSim {
-    record Variant(String name, int percent, boolean free, int prey) { }
+    record Variant(String name, int version, boolean bold) { }
 
     public static void main(String[] a) {
         int seeds = Integer.getInteger("seeds", 40), turns = Integer.getInteger("turns", 60);
         List<Variant> variants = List.of(
-                new Variant("x1 (dzis), zasieg krola 10", 100, false, 10),
-                new Variant("x1,5, zasieg krola 15", 150, false, 15),
-                new Variant("x2, zasieg krola 20", 200, false, 20),
-                new Variant("x2, zasieg krola 10 (sam ruch)", 200, false, 10),
-                new Variant("x1, zasieg krola 20 (sama odwaga)", 100, false, 20),
-                new Variant("wolny marsz x1, zasieg 10", 100, true, 10),
-                new Variant("wolny marsz x1, zasieg 20", 100, true, 20));
+                new Variant("zasady 10 (przed zmiana)", 10, false),
+                new Variant("zasady 11 bez odwaznych kroli (ruch x2, ochrona do 15)", 11, false),
+                new Variant("zasady 11 (ruch x2, ochrona do 15, odwazni krolowie)", 11, true));
         List<Controller> lineup = List.of(Controller.AI_PRO, Controller.AI_ADVANCED, Controller.AI_ADVANCED,
                 Controller.AI_PRO, Controller.AI_BEGINNER, Controller.AI_ADVANCED, Controller.AI_ADVANCED);
 
@@ -46,6 +42,7 @@ public class MovementSim {
                 for (int seed = 1; seed <= seeds; seed++) {
                     Balance b = Balance.forVersion(Balance.VERSION);
                     b.movePercent = pct;
+                    b.castleProtectedUntilTurn = 9;
                     Game g = Game.create(new Game.Setup(seed, turns, seats(lineup), Controller.AI_ADVANCED, b));
                     GameState s = g.state();
                     List<Pos> castles = s.settlements.stream().filter(st -> st.castle).map(st -> st.pos).toList();
@@ -60,7 +57,7 @@ public class MovementSim {
                     }
                 }
                 System.out.printf("ruch %3d%% %-8s (pkt %d): najblizszy sasiad sr. %.1f tury, drugi %.1f, trzeci %.1f, mediana do wszystkich %d, najdalszy sr. %.1f%n",
-                        pct, t, Balance.forVersion(Balance.VERSION).move(t) * pct / 100, avg(first), avg(second), avg(third), median(all),
+                        pct, t, Math.max(1, t.move * pct / 100), avg(first), avg(second), avg(third), median(all),
                         all.stream().mapToInt(Integer::intValue).max().orElse(0) * 1.0);
             }
         }
@@ -81,10 +78,8 @@ public class MovementSim {
             int militaryWins = 0;
             List<Integer> militaryWinTurn = new ArrayList<>();
             for (int seed = 1; seed <= seeds; seed++) {
-                Balance b = Balance.forVersion(Balance.VERSION);
-                b.movePercent = v.percent;
-                b.freeMarch = v.free;
-                pl.kingscastles.engine.ai.ComputerKing.preyDistanceForSim = v.prey;
+                Balance b = Balance.forVersion(v.version);
+                b.boldKings = v.bold;
                 String set = System.getProperty("set");
                 if (set != null) for (String kv : set.split(",")) {
                     String[] p = kv.split("=");

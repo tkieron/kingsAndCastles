@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import type { BuildingType, GameState, KingdomView, Order, Pos, Rules, SettlementView, UnitView } from '../types';
 import {
-  buildOptions, buildingCost, distance, improvementAt, nearestVillageSpot, reachable, samePos, terrainAt, territory, unitRule, villageSpot,
+  buildOptions, buildingCost, distance, improvementAt, nearestVillageSpot, reachable, samePos, terrainAt, territory, unitMove, villageSpot,
 } from './rules';
 import { placeName } from './text';
 
@@ -130,7 +130,7 @@ export function advise(s: GameState, rules: Rules): Step[] {
     const spot = nearestVillageSpot(s, rules, u.pos);
     if (!spot) continue;
     let dest: Pos | undefined;
-    for (const k of reachable(s, u, unitRule(rules, u.type).move).keys()) {
+    for (const k of reachable(s, u, unitMove(rules, s, u.type)).keys()) {
       const [x, y] = k.split(',').map(Number);
       const p = { x, y };
       if (s.units.some((o) => samePos(o.pos, p)) || s.settlements.some((o) => samePos(o.pos, p))) continue;
@@ -228,7 +228,7 @@ function ruinsTrip(s: GameState, rules: Rules, me: KingdomView): { unit: UnitVie
   for (const u of s.units.filter((x) => x.owner === me.id && x.type !== 'SETTLER')) {
     const ruin = [...s.map.ruins].sort((a, b) => distance(a, u.pos) - distance(b, u.pos))[0];
     if (distance(ruin, u.pos) > 6) continue;
-    const paths = reachable(s, u, unitRule(rules, u.type).move);
+    const paths = reachable(s, u, unitMove(rules, s, u.type));
     let dest: Pos | undefined;
     for (const k of paths.keys()) {
       const [x, y] = k.split(',').map(Number);

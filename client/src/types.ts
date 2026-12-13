@@ -131,6 +131,10 @@ export interface GameState {
   paused?: boolean;
   /** This game's rules let a kingdom demand surrender (false in games started before rules version 9). */
   surrender?: boolean;
+  /** This game's movement in percent of every unit's own move (200 from rules version 11; missing = 100). */
+  movePercent?: number;
+  /** Castles cannot be taken until the end of this turn in this game (15 from rules version 11, 9 before). */
+  castleProtectedUntilTurn?: number;
   /** Who froze it: a kingdom id, "host", or "auto" when everyone had left. */
   pausedBy?: string;
   /** "End the turn when most are done" is on for this game. */

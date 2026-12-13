@@ -1,6 +1,6 @@
 import type { GameState, Pos } from '../types';
 import { samePos, terrainAt, territory } from './rules';
-import { drawBridge, drawCastle, drawMine, drawRuins, drawTerrain, drawUnit, drawVassalCrown, drawVillage, drawWalls, PALETTE, tint } from './sprites';
+import { drawBridge, drawCastle, drawCastleShield, drawMine, drawRuins, drawTerrain, drawUnit, drawVassalCrown, drawVillage, drawWalls, PALETTE, tint } from './sprites';
 
 /** Extra things to draw on top of the game: the child's selection and plans. */
 export interface Overlay {
@@ -136,6 +136,8 @@ export class MapCanvas {
       // a vassal's castle stays theirs: the overlord's crown shows who beat them
       const overlord = st.castle ? s.kingdoms.find((k) => k.id === st.owner)?.overlord : undefined;
       if (overlord) drawVassalCrown(ctx, st.pos.x * f, st.pos.y * f, f, color.get(overlord) ?? '#ffffff');
+      // the first turns of a game: nobody can take a castle yet, and the map shows it
+      if (st.castle && s.turn <= (s.castleProtectedUntilTurn ?? 0)) drawCastleShield(ctx, st.pos.x * f, st.pos.y * f, f);
     }
 
     // planned moves: a dotted line to the new field

@@ -214,6 +214,9 @@ select.input { cursor: pointer; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 .mini.me-mini { padding-left: 3px; }
+/* castles cannot be taken yet: a light blue pill that stands out on the dark bar, like the shield on the map */
+.mini.castles-note { align-self: center; background: #dbe9ff; color: #17447f; border: 2px solid #3d8bfd; cursor: help; }
+.mini.castles-note.open { background: #ffe6d6; color: #7a300a; border-color: #e3742f; }
 .board { background: radial-gradient(ellipse at 50% 0, #3d2715, var(--night) 70%); }
 .map-scroll, .map3d {
   border: 4px solid #4a2f1a; border-radius: 16px; box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--gold-dark), 0 8px 18px rgba(0, 0, 0, 0.45);

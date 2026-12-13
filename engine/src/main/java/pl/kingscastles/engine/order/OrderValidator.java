@@ -66,8 +66,7 @@ public final class OrderValidator {
             food += o.foodCost();
         }
         // one move per turn: answers to offers are free, everything else is of one kind
-        List<Order> actions = orders.stream().filter(o -> o.category() != Order.Category.ANSWER)
-                .filter(o -> !(s.balance.freeMarch && o instanceof Move)).toList();
+        List<Order> actions = orders.stream().filter(o -> o.category() != Order.Category.ANSWER).toList();
         if (actions.stream().map(Order::category).distinct().count() > 1) {
             out.add(new Problem(-1, "error.oneKindPerTurn"));
         }
